@@ -94,3 +94,35 @@ Frontend checks will be added once the React foundation is implemented.
 Coordinate changes to shared API contracts, database schemas, dependency versions and application entry points with the relevant module owners.
 
 Each contributor is responsible for implementing, testing and documenting their assigned module.
+
+## Code review policy
+
+| Author   | Primary reviewer |
+| -------- | ---------------- |
+| Raj      | Pragya           |
+| Pragya   | Raj              |
+| Mahira   | Nachiket         |
+| Nachiket | Mahira           |
+
+Every pull request requires at least one independent approval.
+
+Changes involving the following areas require additional
+security review by Raj when he is not the author:
+
+- Authentication and authorization
+- Session and cookie management
+- Database permissions
+- Kiosk device authentication
+- Sensitive information exposure
+- Attendance transaction integrity
+- Data import and export
+- Infrastructure and deployment
+- Dependency security
+
+Security-related changes authored by Raj must receive
+independent review from another qualified contributor.
+
+Never merge a pull request with failing required checks.
+
+Changes to shared API contracts must be coordinated
+with the affected module owners before merging.
