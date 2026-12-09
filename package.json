@@ -1,0 +1,48 @@
+{
+  "name": "xie-library",
+  "version": "0.1.0",
+  "private": true,
+  "description": "XIE Library Attendance and Analytics System",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.13.0 <23",
+    "npm": ">=10 <11"
+  },
+  "scripts": {
+    "dev": "npm run build:shared && concurrently --kill-others-on-fail --names SHARED,API,WEB \"npm run dev -w @xie-library/shared\" \"npm run dev -w @xie-library/api\" \"npm run dev -w @xie-library/web\"",
+    "dev:api": "npm run dev -w @xie-library/api",
+    "dev:web": "npm run dev -w @xie-library/web",
+    "build:shared": "npm run build -w @xie-library/shared",
+    "build:api": "npm run build -w @xie-library/api",
+    "build:web": "npm run build -w @xie-library/web",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "clean": "rimraf apps/api/dist apps/web/dist packages/shared/dist coverage"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "concurrently": "^9.2.5",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.2",
+    "rimraf": "^6.1.4",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

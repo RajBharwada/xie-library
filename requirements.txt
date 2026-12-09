@@ -1,0 +1,63 @@
+# XIE Library Attendance System
+# Development prerequisites
+# This is documentation, not a Python requirements file.
+
+# Common software
+Visual Studio Code
+Git >= 2.40
+Node.js 22.23.2
+npm 10.x
+Docker Compose V2 or compatible newer release
+Docker Buildx
+Modern web browser
+
+# Linux
+Docker Engine
+
+# Windows
+WSL 2
+Ubuntu 24.04 LTS
+Docker Desktop
+Docker Desktop WSL Integration
+VS Code WSL Extension
+
+# Accounts
+GitHub Account
+Access to the private xie-library repository
+
+# Frontend dependencies (managed by npm)
+React 18
+React DOM 18
+TypeScript 5
+Vite 6
+React Router 7
+TanStack Query 5
+Recharts 3
+Zod 4
+
+# Backend dependencies (managed by npm)
+Fastify
+TypeScript
+Zod
+pg
+node-pg-migrate
+ExcelJS
+
+# Infrastructure (managed by Docker)
+PostgreSQL 16
+Caddy 2
+
+# Development dependencies (managed by npm)
+ESLint 10
+Prettier 3
+Vitest 5
+
+# CI/CD
+GitHub Actions
+
+# Installation notes
+# Application dependencies will be installed using npm ci.
+# Exact versions will be recorded in package-lock.json.
+# PostgreSQL and Caddy do not require manual installation.
+# VS Code extensions are listed in .vscode/extensions.json.
+# Do not run pip install -r requirements.txt.

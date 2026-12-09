@@ -1,0 +1,65 @@
+# XIE Library Attendance System
+
+A secure, self-hosted library attendance and analytics system
+for Xavier Institute of Engineering.
+
+## Project Objectives
+
+- Barcode-based library attendance.
+- Student and faculty visit tracking.
+- Entry-only and entry-exit attendance modes.
+- Faculty analytics dashboard.
+- Secure authentication and role-based authorization.
+- Excel data import and report export.
+- Auditing and administrative controls.
+- Portable, containerized deployment.
+
+## Technology Stack
+
+| Layer            | Technology                   |
+| ---------------- | ---------------------------- |
+| Frontend         | React, Vite, TypeScript      |
+| Backend          | Node.js, Fastify, TypeScript |
+| Database         | PostgreSQL                   |
+| Validation       | Zod                          |
+| Reverse Proxy    | Caddy                        |
+| Containerization | Docker Compose               |
+| CI/CD            | GitHub Actions               |
+
+## Team
+
+| Member   | Responsibility                                              |
+| -------- | ----------------------------------------------------------- |
+| Raj      | Authentication, security, administration and infrastructure |
+| Pragya   | Database, data processing and backups                       |
+| Mahira   | Kiosk, barcode scanning and attendance                      |
+| Nachiket | Dashboard, analytics and reporting                          |
+
+## Development Requirements
+
+See requirements.txt for software prerequisites.
+
+Recommended VS Code extensions are defined in
+.vscode/extensions.json.
+
+## Repository Structure
+
+- apps/api: Backend API
+- apps/web: React frontend
+- packages/shared: Shared schemas and types
+- db: Database migrations, seeds and imports
+- deploy: Deployment configuration
+- docs: Project documentation
+
+## Development Status
+
+Under active development.
+
+## Security
+
+Never commit credentials, environment secrets, database
+backups or real student and faculty records.
+
+## Access
+
+Private project for Xavier Institute of Engineering.

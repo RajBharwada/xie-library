@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+coverage
+package-lock.json
+.env
+.env.*
+!.env.example
+backups
+pgdata
+private-data
+uploads
+exports
