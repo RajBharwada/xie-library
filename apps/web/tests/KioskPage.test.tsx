@@ -5,12 +5,23 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import type { KioskScanResponse } from '@xie-library/shared';
 
-const { mockScanLibraryId } = vi.hoisted(() => ({
+const {
+  mockScanLibraryId,
+  mockEnqueueScan,
+  mockGetPendingScanCount,
+} = vi.hoisted(() => ({
   mockScanLibraryId: vi.fn(),
+  mockEnqueueScan: vi.fn(),
+  mockGetPendingScanCount: vi.fn(),
 }));
 
 vi.mock('../src/kiosk/kioskApi', () => ({
   scanLibraryId: mockScanLibraryId,
+}));
+
+vi.mock('../src/kiosk/offline/scanQueue', () => ({
+  enqueueScan: mockEnqueueScan,
+  getPendingScanCount: mockGetPendingScanCount,
 }));
 
 import { KioskPage } from '../src/kiosk/KioskPage';
@@ -26,7 +37,13 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.clearAllMocks();
+  Object.defineProperty(navigator, 'onLine', {
+    configurable: true,
+    value: true,
+  });
 });
+
+mockGetPendingScanCount.mockResolvedValue(0);
 
 async function submitBarcode(barcode = 'STUDENT-001') {
   const input = screen.getByLabelText('Library ID Barcode');
@@ -142,6 +159,52 @@ describe('KioskPage', () => {
     ).toBeTruthy();
 
     expect(screen.getByText('Please scan again.')).toBeTruthy();
+  });
+
+  it('saves a scan locally when the browser is offline without claiming attendance was recorded', async () => {
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      value: false,
+    });
+
+    mockEnqueueScan.mockResolvedValue({
+      id: 'offline-scan-1',
+      barcode: 'STUDENT-001',
+      scannedAt,
+      status: 'PENDING',
+      attempts: 0,
+    });
+
+    render(<KioskPage />);
+
+    await submitBarcode();
+
+    expect(mockEnqueueScan).toHaveBeenCalledWith('STUDENT-001');
+    expect(mockScanLibraryId).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('heading', { name: 'OFFLINE — SCAN SAVED' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Attendance has not been confirmed/),
+    ).toBeTruthy();
+  });
+
+  it('shows an error if saving an offline scan fails', async () => {
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      value: false,
+    });
+
+    mockEnqueueScan.mockRejectedValue(new Error('Storage unavailable'));
+
+    render(<KioskPage />);
+
+    await submitBarcode();
+
+    expect(
+      screen.getByRole('heading', { name: 'SCAN FAILED' }),
+    ).toBeTruthy();
+    expect(mockScanLibraryId).not.toHaveBeenCalled();
   });
 
   it('returns to the idle screen after two seconds', async () => {
