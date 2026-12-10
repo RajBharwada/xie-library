@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
 import Dashboard from './dashboard/Dashboard';
 import NotFound from './components/NotFound';
@@ -31,6 +31,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Redirect the root URL to the dashboard */}
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
         <Route element={<AppLayout />}>
           {appRoutes
             .filter((route) =>

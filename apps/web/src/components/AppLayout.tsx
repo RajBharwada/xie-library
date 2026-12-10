@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { BookOpen, LayoutDashboard, Users, Settings, Menu, Bell } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Users, Settings, Menu } from 'lucide-react';
 
 const navigationItems = [
   {
@@ -50,15 +50,16 @@ export default function AppLayout() {
 
       <div className="main-section">
         <header className="topbar">
-          <button className="icon-button" aria-label="Toggle navigation">
+          <button
+            className="icon-button"
+            aria-label="Sidebar toggle coming soon"
+            title="Sidebar toggle is pending implementation"
+            disabled
+          >
             <Menu size={21} />
           </button>
 
           <div className="topbar-actions">
-            <button className="icon-button" aria-label="Notifications">
-              <Bell size={20} />
-            </button>
-
             <span className="user-label">Staff</span>
           </div>
         </header>
