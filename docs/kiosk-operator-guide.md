@@ -14,16 +14,16 @@ The kiosk screen is designed for a keyboard-wedge barcode scanner. Such a scanne
 
 The screen currently supports these states:
 
-| Screen state | Meaning |
-|---|---|
-| Idle | Waiting for a barcode |
-| Processing | Sending the scanned barcode to the API |
-| WELCOME | Entry was accepted |
-| GOODBYE | Exit was accepted |
-| INVALID ID | The barcode was not found |
-| INACTIVE ID | The person exists but is inactive |
-| ALREADY LOGGED | The same attendance action was recently recorded |
-| SCAN FAILED | The API request failed or returned an invalid response |
+| Screen state   | Meaning                                                |
+| -------------- | ------------------------------------------------------ |
+| Idle           | Waiting for a barcode                                  |
+| Processing     | Sending the scanned barcode to the API                 |
+| WELCOME        | Entry was accepted                                     |
+| GOODBYE        | Exit was accepted                                      |
+| INVALID ID     | The barcode was not found                              |
+| INACTIVE ID    | The person exists but is inactive                      |
+| ALREADY LOGGED | The same attendance action was recently recorded       |
+| SCAN FAILED    | The API request failed or returned an invalid response |
 
 When a successful response contains person details, the screen displays only the person's first name and department.
 
@@ -63,14 +63,14 @@ The system is designed to support two administrator-configured modes. Visitors m
 
 ## 5. Handling messages
 
-| Message | Operator response |
-|---|---|
-| WELCOME | Entry accepted by the connected service. |
-| GOODBYE | Exit accepted by the connected service. |
-| INVALID ID | Ask the visitor to check their ID or contact the library administrator. |
-| INACTIVE ID | Refer the visitor to the library administrator. |
+| Message        | Operator response                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| WELCOME        | Entry accepted by the connected service.                                                            |
+| GOODBYE        | Exit accepted by the connected service.                                                             |
+| INVALID ID     | Ask the visitor to check their ID or contact the library administrator.                             |
+| INACTIVE ID    | Refer the visitor to the library administrator.                                                     |
 | ALREADY LOGGED | Avoid repeatedly scanning. Check the attendance record once the administrative system is available. |
-| SCAN FAILED | Check the kiosk's network and application status. Do not assume the scan was saved. |
+| SCAN FAILED    | Check the kiosk's network and application status. Do not assume the scan was saved.                 |
 
 ## 6. Important operating precautions
 

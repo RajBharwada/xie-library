@@ -1,7 +1,4 @@
-import type {
-  KioskScanRequest,
-  KioskScanResponse,
-} from '@xie-library/shared';
+import type { KioskScanRequest, KioskScanResponse } from '@xie-library/shared';
 
 /**
  * Handles the complete kiosk scan operation.
@@ -18,7 +15,5 @@ import type {
  * scans from creating duplicate attendance records.
  */
 export interface KioskScanService {
-  processScan(
-    request: KioskScanRequest,
-  ): Promise<KioskScanResponse>;
+  processScan(request: KioskScanRequest): Promise<KioskScanResponse>;
 }

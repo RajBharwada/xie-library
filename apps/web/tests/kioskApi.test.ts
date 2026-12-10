@@ -140,14 +140,10 @@ describe('Kiosk frontend API', () => {
   it('throws an error when the server returns HTTP 500', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
-        createResponse({ message: 'Internal Server Error' }, 500),
-      ),
+      vi.fn().mockResolvedValue(createResponse({ message: 'Internal Server Error' }, 500)),
     );
 
-    await expect(scanLibraryId('STUDENT-001')).rejects.toThrow(
-      'Kiosk API request failed (500).',
-    );
+    await expect(scanLibraryId('STUDENT-001')).rejects.toThrow('Kiosk API request failed (500).');
   });
 
   it('rejects an invalid server response structure', async () => {
@@ -169,13 +165,8 @@ describe('Kiosk frontend API', () => {
   });
 
   it('propagates network errors', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockRejectedValue(new Error('Network unavailable')),
-    );
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')));
 
-    await expect(scanLibraryId('STUDENT-001')).rejects.toThrow(
-      'Network unavailable',
-    );
+    await expect(scanLibraryId('STUDENT-001')).rejects.toThrow('Network unavailable');
   });
 });

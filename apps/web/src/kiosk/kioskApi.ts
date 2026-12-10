@@ -1,16 +1,10 @@
-import {
-  KioskScanResponseSchema,
-} from '@xie-library/shared';
+import { KioskScanResponseSchema } from '@xie-library/shared';
 
-import type {
-  KioskScanResponse,
-} from '@xie-library/shared';
+import type { KioskScanResponse } from '@xie-library/shared';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
-export async function scanLibraryId(
-  barcode: string,
-): Promise<KioskScanResponse> {
+export async function scanLibraryId(barcode: string): Promise<KioskScanResponse> {
   const response = await fetch(`${API_BASE_URL}/api/kiosk/scan`, {
     method: 'POST',
     headers: {

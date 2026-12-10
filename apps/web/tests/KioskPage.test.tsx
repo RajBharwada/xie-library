@@ -5,11 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import type { KioskScanResponse } from '@xie-library/shared';
 
-const {
-  mockScanLibraryId,
-  mockEnqueueScan,
-  mockGetPendingScanCount,
-} = vi.hoisted(() => ({
+const { mockScanLibraryId, mockEnqueueScan, mockGetPendingScanCount } = vi.hoisted(() => ({
   mockScanLibraryId: vi.fn(),
   mockEnqueueScan: vi.fn(),
   mockGetPendingScanCount: vi.fn(),
@@ -63,9 +59,7 @@ describe('KioskPage', () => {
   it('shows the initial idle screen', () => {
     render(<KioskPage />);
 
-    expect(
-      screen.getByRole('heading', { name: 'Scan Your Library ID' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Scan Your Library ID' })).toBeTruthy();
 
     expect(screen.getByText('Waiting for barcode scan...')).toBeTruthy();
   });
@@ -124,9 +118,7 @@ describe('KioskPage', () => {
 
     await submitBarcode();
 
-    expect(
-      screen.getByRole('heading', { name: heading }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
 
     expect(mockScanLibraryId).toHaveBeenCalledWith('STUDENT-001');
   });
@@ -154,9 +146,7 @@ describe('KioskPage', () => {
 
     await submitBarcode();
 
-    expect(
-      screen.getByRole('heading', { name: 'SCAN FAILED' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'SCAN FAILED' })).toBeTruthy();
 
     expect(screen.getByText('Please scan again.')).toBeTruthy();
   });
@@ -181,12 +171,8 @@ describe('KioskPage', () => {
 
     expect(mockEnqueueScan).toHaveBeenCalledWith('STUDENT-001');
     expect(mockScanLibraryId).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('heading', { name: 'OFFLINE — SCAN SAVED' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(/Attendance has not been confirmed/),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'OFFLINE — SCAN SAVED' })).toBeTruthy();
+    expect(screen.getByText(/Attendance has not been confirmed/)).toBeTruthy();
   });
 
   it('shows an error if saving an offline scan fails', async () => {
@@ -201,9 +187,7 @@ describe('KioskPage', () => {
 
     await submitBarcode();
 
-    expect(
-      screen.getByRole('heading', { name: 'SCAN FAILED' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'SCAN FAILED' })).toBeTruthy();
     expect(mockScanLibraryId).not.toHaveBeenCalled();
   });
 
@@ -221,21 +205,15 @@ describe('KioskPage', () => {
 
     await submitBarcode();
 
-    expect(
-      screen.getByRole('heading', { name: 'WELCOME!' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'WELCOME!' })).toBeTruthy();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
 
-    expect(
-      screen.getByRole('heading', { name: 'Scan Your Library ID' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Scan Your Library ID' })).toBeTruthy();
 
-    expect(
-      screen.getByText('Waiting for barcode scan...'),
-    ).toBeTruthy();
+    expect(screen.getByText('Waiting for barcode scan...')).toBeTruthy();
   });
 
   it('prevents duplicate submissions while a request is processing', async () => {
@@ -261,9 +239,7 @@ describe('KioskPage', () => {
 
     expect(mockScanLibraryId).toHaveBeenCalledTimes(1);
 
-    expect(
-      screen.getByRole('heading', { name: 'Processing Scan...' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Processing Scan...' })).toBeTruthy();
 
     await act(async () => {
       resolveRequest({
@@ -274,8 +250,6 @@ describe('KioskPage', () => {
       });
     });
 
-    expect(
-      screen.getByRole('heading', { name: 'WELCOME!' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'WELCOME!' })).toBeTruthy();
   });
 });

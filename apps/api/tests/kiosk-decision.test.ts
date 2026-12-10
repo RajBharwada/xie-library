@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  decideKioskScan,
-  type KioskScanDecisionInput,
-} from '../src/lib/kiosk/decision.js';
+import { decideKioskScan, type KioskScanDecisionInput } from '../src/lib/kiosk/decision.js';
 
 const person = {
   firstName: 'Aarav',

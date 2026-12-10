@@ -2,10 +2,7 @@ import './KioskPage.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KioskScanResponse } from '@xie-library/shared';
 import { scanLibraryId } from './kioskApi';
-import {
-  enqueueScan,
-  getPendingScanCount,
-} from './offline/scanQueue';
+import { enqueueScan, getPendingScanCount } from './offline/scanQueue';
 
 type ScreenState =
   | { status: 'IDLE' }
@@ -127,14 +124,11 @@ export function KioskPage() {
     }
   }
 
-  const isResult = screen.status !== 'IDLE'
-    && screen.status !== 'PROCESSING'
-    && screen.status !== 'ERROR';
+  const isResult =
+    screen.status !== 'IDLE' && screen.status !== 'PROCESSING' && screen.status !== 'ERROR';
 
   const person =
-    isResult
-      && screen.status !== 'OFFLINE_PENDING'
-      && screen.response.outcome !== 'INVALID_ID'
+    isResult && screen.status !== 'OFFLINE_PENDING' && screen.response.outcome !== 'INVALID_ID'
       ? screen.response.person
       : undefined;
 
@@ -148,11 +142,11 @@ export function KioskPage() {
       <section className="kiosk-scan-panel">
         {screen.status === 'IDLE' && (
           <>
-            <div className="kiosk-icon" aria-hidden="true">▤</div>
+            <div className="kiosk-icon" aria-hidden="true">
+              ▤
+            </div>
             <h2>Scan Your Library ID</h2>
-            <p className="kiosk-instruction">
-              Place your library ID under the barcode scanner.
-            </p>
+            <p className="kiosk-instruction">Place your library ID under the barcode scanner.</p>
           </>
         )}
 
@@ -217,8 +211,8 @@ export function KioskPage() {
             <div className="kiosk-result-icon offline">!</div>
             <h2>OFFLINE — SCAN SAVED</h2>
             <p className="kiosk-instruction">
-              This scan is saved on this kiosk and is waiting for review.
-              Attendance has not been confirmed.
+              This scan is saved on this kiosk and is waiting for review. Attendance has not been
+              confirmed.
             </p>
           </>
         )}
@@ -243,10 +237,7 @@ export function KioskPage() {
             autoFocus
             disabled={screen.status === 'PROCESSING' || isResult}
           />
-          <button
-            type="submit"
-            disabled={screen.status === 'PROCESSING' || isResult}
-          >
+          <button type="submit" disabled={screen.status === 'PROCESSING' || isResult}>
             Submit Scan
           </button>
         </form>
@@ -261,15 +252,11 @@ export function KioskPage() {
         </p>
 
         {pendingCount !== null && pendingCount > 0 && (
-          <p className="kiosk-status">
-            Pending offline scans on this kiosk: {pendingCount}
-          </p>
+          <p className="kiosk-status">Pending offline scans on this kiosk: {pendingCount}</p>
         )}
       </section>
 
-      <footer className="kiosk-footer">
-        XIE Library Attendance System
-      </footer>
+      <footer className="kiosk-footer">XIE Library Attendance System</footer>
     </main>
   );
 }

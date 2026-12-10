@@ -14,10 +14,7 @@ export const HealthResponseSchema = z.object({
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 // Kiosk configuration
-export const KioskModeSchema = z.enum([
-  'ENTRY_ONLY',
-  'ENTRY_EXIT',
-]);
+export const KioskModeSchema = z.enum(['ENTRY_ONLY', 'ENTRY_EXIT']);
 
 export type KioskMode = z.infer<typeof KioskModeSchema>;
 
@@ -39,18 +36,11 @@ export const KioskScanOutcomeSchema = z.enum([
   'ALREADY_LOGGED',
 ]);
 
-export type KioskScanOutcome = z.infer<
-  typeof KioskScanOutcomeSchema
->;
+export type KioskScanOutcome = z.infer<typeof KioskScanOutcomeSchema>;
 
-export const KioskAttendanceActionSchema = z.enum([
-  'ENTRY',
-  'EXIT',
-]);
+export const KioskAttendanceActionSchema = z.enum(['ENTRY', 'EXIT']);
 
-export type KioskAttendanceAction = z.infer<
-  typeof KioskAttendanceActionSchema
->;
+export type KioskAttendanceAction = z.infer<typeof KioskAttendanceActionSchema>;
 
 // Only the information needed by the kiosk screen is returned.
 export const KioskDisplayPersonSchema = z.object({
@@ -58,47 +48,40 @@ export const KioskDisplayPersonSchema = z.object({
   department: z.string().min(1),
 });
 
-export type KioskDisplayPerson = z.infer<
-  typeof KioskDisplayPersonSchema
->;
+export type KioskDisplayPerson = z.infer<typeof KioskDisplayPersonSchema>;
 
 // Kiosk scan response
-export const KioskScanResponseSchema = z.discriminatedUnion(
-  'outcome',
-  [
-    z.object({
-      outcome: z.literal('WELCOME'),
-      attendanceAction: z.literal('ENTRY'),
-      person: KioskDisplayPersonSchema,
-      scannedAt: z.iso.datetime(),
-    }),
+export const KioskScanResponseSchema = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('WELCOME'),
+    attendanceAction: z.literal('ENTRY'),
+    person: KioskDisplayPersonSchema,
+    scannedAt: z.iso.datetime(),
+  }),
 
-    z.object({
-      outcome: z.literal('GOODBYE'),
-      attendanceAction: z.literal('EXIT'),
-      person: KioskDisplayPersonSchema,
-      scannedAt: z.iso.datetime(),
-    }),
+  z.object({
+    outcome: z.literal('GOODBYE'),
+    attendanceAction: z.literal('EXIT'),
+    person: KioskDisplayPersonSchema,
+    scannedAt: z.iso.datetime(),
+  }),
 
-    z.object({
-      outcome: z.literal('INVALID_ID'),
-      scannedAt: z.iso.datetime(),
-    }),
+  z.object({
+    outcome: z.literal('INVALID_ID'),
+    scannedAt: z.iso.datetime(),
+  }),
 
-    z.object({
-      outcome: z.literal('INACTIVE_ID'),
-      person: KioskDisplayPersonSchema,
-      scannedAt: z.iso.datetime(),
-    }),
+  z.object({
+    outcome: z.literal('INACTIVE_ID'),
+    person: KioskDisplayPersonSchema,
+    scannedAt: z.iso.datetime(),
+  }),
 
-    z.object({
-      outcome: z.literal('ALREADY_LOGGED'),
-      person: KioskDisplayPersonSchema,
-      scannedAt: z.iso.datetime(),
-    }),
-  ],
-);
+  z.object({
+    outcome: z.literal('ALREADY_LOGGED'),
+    person: KioskDisplayPersonSchema,
+    scannedAt: z.iso.datetime(),
+  }),
+]);
 
-export type KioskScanResponse = z.infer<
-  typeof KioskScanResponseSchema
->;
+export type KioskScanResponse = z.infer<typeof KioskScanResponseSchema>;

@@ -1,11 +1,7 @@
 export type KioskMode = 'ENTRY_ONLY' | 'ENTRY_EXIT';
 
 export type KioskScanOutcome =
-  | 'WELCOME'
-  | 'GOODBYE'
-  | 'INVALID_ID'
-  | 'INACTIVE_ID'
-  | 'ALREADY_LOGGED';
+  'WELCOME' | 'GOODBYE' | 'INVALID_ID' | 'INACTIVE_ID' | 'ALREADY_LOGGED';
 
 export type AttendanceAction = 'ENTRY' | 'EXIT';
 
@@ -36,17 +32,9 @@ export interface KioskScanDecision {
 const ENTRY_ONLY_DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 const ENTRY_EXIT_DUPLICATE_WINDOW_MS = 60 * 1000;
 
-export function decideKioskScan(
-  input: KioskScanDecisionInput,
-): KioskScanDecision {
-  const {
-    person,
-    mode,
-    hasOpenVisit,
-    lastSuccessfulScanAtMs,
-    lastSuccessfulScanAction,
-    nowMs,
-  } = input;
+export function decideKioskScan(input: KioskScanDecisionInput): KioskScanDecision {
+  const { person, mode, hasOpenVisit, lastSuccessfulScanAtMs, lastSuccessfulScanAction, nowMs } =
+    input;
 
   if (person === null) {
     return { outcome: 'INVALID_ID' };
@@ -64,18 +52,12 @@ export function decideKioskScan(
     };
   }
 
-  const action: AttendanceAction =
-    mode === 'ENTRY_ONLY' || !hasOpenVisit ? 'ENTRY' : 'EXIT';
+  const action: AttendanceAction = mode === 'ENTRY_ONLY' || !hasOpenVisit ? 'ENTRY' : 'EXIT';
 
   const duplicateWindowMs =
-    mode === 'ENTRY_ONLY'
-      ? ENTRY_ONLY_DUPLICATE_WINDOW_MS
-      : ENTRY_EXIT_DUPLICATE_WINDOW_MS;
+    mode === 'ENTRY_ONLY' ? ENTRY_ONLY_DUPLICATE_WINDOW_MS : ENTRY_EXIT_DUPLICATE_WINDOW_MS;
 
-  const elapsedMs =
-    lastSuccessfulScanAtMs === null
-      ? null
-      : nowMs - lastSuccessfulScanAtMs;
+  const elapsedMs = lastSuccessfulScanAtMs === null ? null : nowMs - lastSuccessfulScanAtMs;
 
   if (
     lastSuccessfulScanAction === action &&

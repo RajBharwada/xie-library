@@ -72,9 +72,8 @@ describe('Kiosk offline scan queue', () => {
 
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(
-        new Error('Database deletion was blocked by an open connection.'),
-      );
+      request.onblocked = () =>
+        reject(new Error('Database deletion was blocked by an open connection.'));
     });
   });
 
@@ -95,9 +94,7 @@ describe('Kiosk offline scan queue', () => {
   });
 
   it('rejects an empty barcode', async () => {
-    await expect(enqueueScan('   ')).rejects.toThrow(
-      'Barcode cannot be empty.',
-    );
+    await expect(enqueueScan('   ')).rejects.toThrow('Barcode cannot be empty.');
   });
 
   it('returns pending scans', async () => {
@@ -134,9 +131,7 @@ describe('Kiosk offline scan queue', () => {
   it('recovers a scan that has been syncing for over two minutes', async () => {
     const nowMs = Date.now();
 
-    await seedSyncingScan(
-      new Date(nowMs - 3 * 60 * 1000).toISOString(),
-    );
+    await seedSyncingScan(new Date(nowMs - 3 * 60 * 1000).toISOString());
 
     expect(await recoverInterruptedScans(nowMs)).toBe(1);
     expect(await getPendingScanCount()).toBe(1);
@@ -145,9 +140,7 @@ describe('Kiosk offline scan queue', () => {
   it('does not recover a recently syncing scan', async () => {
     const nowMs = Date.now();
 
-    await seedSyncingScan(
-      new Date(nowMs - 30 * 1000).toISOString(),
-    );
+    await seedSyncingScan(new Date(nowMs - 30 * 1000).toISOString());
 
     expect(await recoverInterruptedScans(nowMs)).toBe(0);
     expect(await recoverInterruptedScans(nowMs + 30 * 1000)).toBe(0);
@@ -183,9 +176,7 @@ describe('Kiosk offline scan queue', () => {
 
     expect(claimed?.claimToken).toBeTruthy();
 
-    expect(
-      await completeScan(scan.id, claimed!.claimToken!),
-    ).toBe(true);
+    expect(await completeScan(scan.id, claimed!.claimToken!)).toBe(true);
 
     expect(await getPendingScanCount()).toBe(0);
   });
@@ -202,9 +193,7 @@ describe('Kiosk offline scan queue', () => {
     const scan = await enqueueScan('STUDENT-RELEASE');
     const claimed = await claimScan(scan.id);
 
-    expect(
-      await releaseScan(scan.id, claimed!.claimToken!),
-    ).toBe(true);
+    expect(await releaseScan(scan.id, claimed!.claimToken!)).toBe(true);
 
     const pending = await getPendingScans();
 
@@ -229,46 +218,28 @@ describe('Kiosk offline scan queue', () => {
 
     expect(oldClaim?.claimToken).toBeTruthy();
 
-    await recoverInterruptedScans(
-      1000000 + 3 * 60 * 1000,
-    );
+    await recoverInterruptedScans(1000000 + 3 * 60 * 1000);
 
-    const newClaim = await claimScan(
-      scan.id,
-      1000000 + 3 * 60 * 1000,
-    );
+    const newClaim = await claimScan(scan.id, 1000000 + 3 * 60 * 1000);
 
     expect(newClaim?.claimToken).toBeTruthy();
     expect(newClaim?.claimToken).not.toBe(oldClaim?.claimToken);
 
-    expect(
-      await completeScan(scan.id, oldClaim!.claimToken!),
-    ).toBe(false);
+    expect(await completeScan(scan.id, oldClaim!.claimToken!)).toBe(false);
 
-    expect(
-      await completeScan(scan.id, newClaim!.claimToken!),
-    ).toBe(true);
+    expect(await completeScan(scan.id, newClaim!.claimToken!)).toBe(true);
   });
 
   it('does not allow an old claim to release a newer claim', async () => {
     const scan = await enqueueScan('STUDENT-OLD-RELEASE');
     const oldClaim = await claimScan(scan.id, 1000000);
 
-    await recoverInterruptedScans(
-      1000000 + 3 * 60 * 1000,
-    );
+    await recoverInterruptedScans(1000000 + 3 * 60 * 1000);
 
-    const newClaim = await claimScan(
-      scan.id,
-      1000000 + 3 * 60 * 1000,
-    );
+    const newClaim = await claimScan(scan.id, 1000000 + 3 * 60 * 1000);
 
-    expect(
-      await releaseScan(scan.id, oldClaim!.claimToken!),
-    ).toBe(false);
+    expect(await releaseScan(scan.id, oldClaim!.claimToken!)).toBe(false);
 
-    expect(
-      await completeScan(scan.id, newClaim!.claimToken!),
-    ).toBe(true);
+    expect(await completeScan(scan.id, newClaim!.claimToken!)).toBe(true);
   });
 });

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  KioskModeSchema,
-  KioskScanRequestSchema,
-  KioskScanResponseSchema,
-} from '../src/index.js';
+import { KioskModeSchema, KioskScanRequestSchema, KioskScanResponseSchema } from '../src/index.js';
 
 describe('Kiosk API contracts', () => {
   it('accepts ENTRY_ONLY mode', () => {

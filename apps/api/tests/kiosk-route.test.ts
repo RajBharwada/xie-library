@@ -2,10 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import Fastify, { type FastifyInstance } from 'fastify';
 
-import type {
-  KioskScanRequest,
-  KioskScanResponse,
-} from '@xie-library/shared';
+import type { KioskScanRequest, KioskScanResponse } from '@xie-library/shared';
 
 import { registerErrorHandler } from '../src/middleware/error-handler.js';
 import { registerSecurity } from '../src/middleware/security.js';
@@ -173,9 +170,7 @@ describe('Kiosk scan endpoint', () => {
   });
 
   it('does not expose unexpected service errors to the client', async () => {
-    processScan.mockRejectedValue(
-      new Error('Internal database connection details'),
-    );
+    processScan.mockRejectedValue(new Error('Internal database connection details'));
 
     const response = await app.inject({
       method: 'POST',

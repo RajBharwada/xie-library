@@ -12,17 +12,17 @@ It covers scanner input, kiosk behaviour, attendance responses, error handling, 
 
 Record the test environment before starting.
 
-| Item | Details |
-|---|---|
-| Test date | |
-| Tester | |
-| Kiosk device | |
-| Operating system | |
-| Browser | |
-| Scanner make/model | |
-| Scanner configuration | Keyboard-wedge / Other |
-| Application version or commit | |
-| Backend connected | Yes / No |
+| Item                          | Details                |
+| ----------------------------- | ---------------------- |
+| Test date                     |                        |
+| Tester                        |                        |
+| Kiosk device                  |                        |
+| Operating system              |                        |
+| Browser                       |                        |
+| Scanner make/model            |                        |
+| Scanner configuration         | Keyboard-wedge / Other |
+| Application version or commit |                        |
+| Backend connected             | Yes / No               |
 
 Use test IDs and test records only. Never use real student or faculty records for development acceptance testing without authorization.
 
@@ -30,31 +30,31 @@ Use test IDs and test records only. Never use real student or faculty records fo
 
 These checks can be performed once the kiosk screen is available in the integrated application.
 
-| No. | Test | Expected result | Status |
-|---|---|---|---|
-| 1 | Open the kiosk screen | The idle screen appears. | Not tested |
-| 2 | Open the kiosk screen | Barcode input receives focus automatically. | Not tested |
-| 3 | Scan a valid test barcode | Scanner text appears in the input field. | Not tested |
-| 4 | Scan a barcode configured to send Enter | The kiosk submits the scan. | Not tested |
-| 5 | Scan a barcode containing leading or trailing spaces, if supported by the scanner | Input is handled according to the barcode format and validation rules. | Not tested |
-| 6 | Scan without pressing any additional keyboard key | The scanner's configured scan-ending behaviour works as expected. | Not tested |
-| 7 | Complete a scan and wait for the result to reset | The kiosk returns to its idle state after approximately two seconds. | Not tested |
-| 8 | Complete a scan and immediately prepare another scan | The input is ready for the next barcode after reset. | Not tested |
+| No. | Test                                                                              | Expected result                                                        | Status     |
+| --- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
+| 1   | Open the kiosk screen                                                             | The idle screen appears.                                               | Not tested |
+| 2   | Open the kiosk screen                                                             | Barcode input receives focus automatically.                            | Not tested |
+| 3   | Scan a valid test barcode                                                         | Scanner text appears in the input field.                               | Not tested |
+| 4   | Scan a barcode configured to send Enter                                           | The kiosk submits the scan.                                            | Not tested |
+| 5   | Scan a barcode containing leading or trailing spaces, if supported by the scanner | Input is handled according to the barcode format and validation rules. | Not tested |
+| 6   | Scan without pressing any additional keyboard key                                 | The scanner's configured scan-ending behaviour works as expected.      | Not tested |
+| 7   | Complete a scan and wait for the result to reset                                  | The kiosk returns to its idle state after approximately two seconds.   | Not tested |
+| 8   | Complete a scan and immediately prepare another scan                              | The input is ready for the next barcode after reset.                   | Not tested |
 
 ## 4. Response display checks
 
 These checks require a working backend service or controlled test responses.
 
-| No. | Test | Expected result | Status |
-|---|---|---|---|
-| 1 | Scan a valid active person's ID for entry | WELCOME is displayed. | Blocked: backend integration |
-| 2 | Scan a valid active person's ID for exit | GOODBYE is displayed. | Blocked: backend integration |
-| 3 | Scan an unknown ID | INVALID ID is displayed. | Blocked: backend integration |
-| 4 | Scan an inactive person's ID | INACTIVE ID is displayed. | Blocked: backend integration |
-| 5 | Repeat an already-recorded action inside its duplicate window | ALREADY LOGGED is displayed. | Blocked: backend integration |
-| 6 | Cause the API request to fail | SCAN FAILED is displayed. | Frontend failure handling is covered by automated tests |
-| 7 | Return an invalid API response | The kiosk displays a failure state rather than accepting the response. | API-client validation is covered by automated tests |
-| 8 | Check the displayed person's details | Only first name and department are shown. | Frontend component test exists |
+| No. | Test                                                          | Expected result                                                        | Status                                                  |
+| --- | ------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------- |
+| 1   | Scan a valid active person's ID for entry                     | WELCOME is displayed.                                                  | Blocked: backend integration                            |
+| 2   | Scan a valid active person's ID for exit                      | GOODBYE is displayed.                                                  | Blocked: backend integration                            |
+| 3   | Scan an unknown ID                                            | INVALID ID is displayed.                                               | Blocked: backend integration                            |
+| 4   | Scan an inactive person's ID                                  | INACTIVE ID is displayed.                                              | Blocked: backend integration                            |
+| 5   | Repeat an already-recorded action inside its duplicate window | ALREADY LOGGED is displayed.                                           | Blocked: backend integration                            |
+| 6   | Cause the API request to fail                                 | SCAN FAILED is displayed.                                              | Frontend failure handling is covered by automated tests |
+| 7   | Return an invalid API response                                | The kiosk displays a failure state rather than accepting the response. | API-client validation is covered by automated tests     |
+| 8   | Check the displayed person's details                          | Only first name and department are shown.                              | Frontend component test exists                          |
 
 ## 5. Attendance mode checks
 
@@ -108,10 +108,10 @@ Perform these checks with the actual scanner and kiosk device.
 Record scanner-specific issues:
 
 | Test ID | Observation | Pass / Fail | Notes |
-|---|---|---|---|
-| | | | |
-| | | | |
-| | | | |
+| ------- | ----------- | ----------- | ----- |
+|         |             |             |       |
+|         |             |             |       |
+|         |             |             |       |
 
 ## 8. Acceptance decision
 

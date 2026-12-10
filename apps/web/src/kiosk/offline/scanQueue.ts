@@ -45,15 +45,12 @@ function openDatabase(): Promise<IDBDatabase> {
       resolve(database);
     };
 
-    request.onerror = () => reject(
-      request.error ?? new Error('Unable to open scan queue database.'),
-    );
+    request.onerror = () =>
+      reject(request.error ?? new Error('Unable to open scan queue database.'));
   });
 }
 
-export async function enqueueScan(
-  barcode: string,
-): Promise<QueuedScan> {
+export async function enqueueScan(barcode: string): Promise<QueuedScan> {
   const normalizedBarcode = barcode.trim();
 
   if (!normalizedBarcode) {
@@ -77,12 +74,10 @@ export async function enqueueScan(
       transaction.objectStore(STORE_NAME).add(scan);
 
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(
-        transaction.error ?? new Error('Unable to save queued scan.'),
-      );
-      transaction.onabort = () => reject(
-        transaction.error ?? new Error('Scan queue transaction aborted.'),
-      );
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Unable to save queued scan.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Scan queue transaction aborted.'));
     });
   } finally {
     database.close();
@@ -109,17 +104,13 @@ export async function getPendingScans(): Promise<QueuedScan[]> {
           .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));
       };
 
-      request.onerror = () => reject(
-        request.error ?? new Error('Unable to read pending scans.'),
-      );
+      request.onerror = () => reject(request.error ?? new Error('Unable to read pending scans.'));
 
       transaction.oncomplete = () => resolve(pendingScans);
-      transaction.onerror = () => reject(
-        transaction.error ?? new Error('Unable to read pending scans.'),
-      );
-      transaction.onabort = () => reject(
-        transaction.error ?? new Error('Scan read transaction aborted.'),
-      );
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Unable to read pending scans.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Scan read transaction aborted.'));
     });
   } finally {
     database.close();
@@ -160,13 +151,9 @@ export async function recoverInterruptedScans(
             continue;
           }
 
-          const startedAtMs = scan.syncStartedAt
-            ? Date.parse(scan.syncStartedAt)
-            : Number.NaN;
+          const startedAtMs = scan.syncStartedAt ? Date.parse(scan.syncStartedAt) : Number.NaN;
 
-          const isStale =
-            !Number.isFinite(startedAtMs) ||
-            nowMs - startedAtMs >= staleAfterMs;
+          const isStale = !Number.isFinite(startedAtMs) || nowMs - startedAtMs >= staleAfterMs;
 
           if (isStale) {
             const {
@@ -185,17 +172,14 @@ export async function recoverInterruptedScans(
         }
       };
 
-      request.onerror = () => reject(
-        request.error ?? new Error('Unable to inspect interrupted scans.'),
-      );
+      request.onerror = () =>
+        reject(request.error ?? new Error('Unable to inspect interrupted scans.'));
 
       transaction.oncomplete = () => resolve(recoveredCount);
-      transaction.onerror = () => reject(
-        transaction.error ?? new Error('Unable to recover interrupted scans.'),
-      );
-      transaction.onabort = () => reject(
-        transaction.error ?? new Error('Scan recovery transaction aborted.'),
-      );
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Unable to recover interrupted scans.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Scan recovery transaction aborted.'));
     });
   } finally {
     database.close();
@@ -238,27 +222,19 @@ export async function claimScan(
         store.put(claimedScan);
       };
 
-      request.onerror = () => reject(
-        request.error ?? new Error('Unable to claim scan.'),
-      );
+      request.onerror = () => reject(request.error ?? new Error('Unable to claim scan.'));
 
       transaction.oncomplete = () => resolve(claimedScan);
-      transaction.onerror = () => reject(
-        transaction.error ?? new Error('Unable to claim scan.'),
-      );
-      transaction.onabort = () => reject(
-        transaction.error ?? new Error('Scan claim transaction aborted.'),
-      );
+      transaction.onerror = () => reject(transaction.error ?? new Error('Unable to claim scan.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Scan claim transaction aborted.'));
     });
   } finally {
     database.close();
   }
 }
 
-export async function completeScan(
-  id: string,
-  claimToken: string,
-): Promise<boolean> {
+export async function completeScan(id: string, claimToken: string): Promise<boolean> {
   const database = await openDatabase();
 
   try {
@@ -272,11 +248,7 @@ export async function completeScan(
       request.onsuccess = () => {
         const scan = request.result as QueuedScan | undefined;
 
-        if (
-          !scan ||
-          scan.status !== 'SYNCING' ||
-          scan.claimToken !== claimToken
-        ) {
+        if (!scan || scan.status !== 'SYNCING' || scan.claimToken !== claimToken) {
           return;
         }
 
@@ -284,27 +256,20 @@ export async function completeScan(
         completed = true;
       };
 
-      request.onerror = () => reject(
-        request.error ?? new Error('Unable to complete scan.'),
-      );
+      request.onerror = () => reject(request.error ?? new Error('Unable to complete scan.'));
 
       transaction.oncomplete = () => resolve(completed);
-      transaction.onerror = () => reject(
-        transaction.error ?? new Error('Unable to complete scan.'),
-      );
-      transaction.onabort = () => reject(
-        transaction.error ?? new Error('Scan completion transaction aborted.'),
-      );
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Unable to complete scan.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Scan completion transaction aborted.'));
     });
   } finally {
     database.close();
   }
 }
 
-export async function releaseScan(
-  id: string,
-  claimToken: string,
-): Promise<boolean> {
+export async function releaseScan(id: string, claimToken: string): Promise<boolean> {
   const database = await openDatabase();
 
   try {
@@ -318,11 +283,7 @@ export async function releaseScan(
       request.onsuccess = () => {
         const scan = request.result as QueuedScan | undefined;
 
-        if (
-          !scan ||
-          scan.status !== 'SYNCING' ||
-          scan.claimToken !== claimToken
-        ) {
+        if (!scan || scan.status !== 'SYNCING' || scan.claimToken !== claimToken) {
           return;
         }
 
@@ -340,17 +301,12 @@ export async function releaseScan(
         released = true;
       };
 
-      request.onerror = () => reject(
-        request.error ?? new Error('Unable to release scan.'),
-      );
+      request.onerror = () => reject(request.error ?? new Error('Unable to release scan.'));
 
       transaction.oncomplete = () => resolve(released);
-      transaction.onerror = () => reject(
-        transaction.error ?? new Error('Unable to release scan.'),
-      );
-      transaction.onabort = () => reject(
-        transaction.error ?? new Error('Scan release transaction aborted.'),
-      );
+      transaction.onerror = () => reject(transaction.error ?? new Error('Unable to release scan.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Scan release transaction aborted.'));
     });
   } finally {
     database.close();
