@@ -1,0 +1,70 @@
+# XIE Library Attendance System
+# Repository ownership and automatic review assignments
+# Last matching pattern takes precedence.
+
+# Default repository owner
+* @RajBharwada
+
+# Repository configuration and infrastructure
+/.github/ @RajBharwada
+/.vscode/ @RajBharwada
+/deploy/ @RajBharwada
+/.gitignore @RajBharwada
+/.gitattributes @RajBharwada
+/.editorconfig @RajBharwada
+/.env.example @RajBharwada
+/.npmrc @RajBharwada
+/.nvmrc @RajBharwada
+/package.json @RajBharwada
+/package-lock.json @RajBharwada
+/tsconfig.base.json @RajBharwada
+/eslint.config.mjs @RajBharwada
+
+# Backend foundation
+/apps/api/src/app.ts @RajBharwada
+/apps/api/src/server.ts @RajBharwada
+/apps/api/src/config/ @RajBharwada
+/apps/api/src/lib/ @RajBharwada
+/apps/api/src/middleware/ @RajBharwada
+
+# Authentication and administration
+/apps/api/src/auth/ @RajBharwada
+/apps/api/src/routes/auth.ts @RajBharwada
+/apps/api/src/routes/admin.ts @RajBharwada
+/apps/web/src/auth/ @RajBharwada
+/apps/web/src/admin/ @RajBharwada
+/docs/security.md @RajBharwada
+
+# Database and data engineering
+/db/ @pragyachaubey01022008
+/apps/api/src/queries/ @pragyachaubey01022008
+/apps/api/src/routes/import.ts @pragyachaubey01022008 @RajBharwada
+/docs/runbooks/backup-restore.md @pragyachaubey01022008
+
+# Frontend foundation
+/apps/web/ @NKFlisk
+
+# Authentication and admin frontend overrides
+/apps/web/src/auth/ @RajBharwada
+/apps/web/src/admin/ @RajBharwada
+
+# Kiosk and attendance engine
+/apps/web/src/kiosk/ @MahiraMK007
+/apps/api/src/routes/kiosk.ts @MahiraMK007 @RajBharwada
+/apps/api/src/jobs/ @MahiraMK007
+/docs/runbooks/kiosk-setup.md @MahiraMK007
+
+# Analytics and reporting
+/apps/web/src/dashboard/ @NKFlisk
+/apps/web/src/components/ @NKFlisk
+/apps/api/src/routes/analytics.ts @NKFlisk
+/apps/api/src/routes/people.ts @NKFlisk @RajBharwada
+/apps/api/src/routes/export.ts @NKFlisk @RajBharwada
+
+# Shared API contracts
+/packages/shared/ @RajBharwada @pragyachaubey01022008 @MahiraMK007 @NKFlisk
+
+# Shared documentation
+/README.md @RajBharwada @pragyachaubey01022008 @MahiraMK007 @NKFlisk
+/CONTRIBUTING.md @RajBharwada
+/requirements.txt @RajBharwada
