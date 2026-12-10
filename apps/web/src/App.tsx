@@ -1,5 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
+import Dashboard from './dashboard/Dashboard';
+import NotFound from './components/NotFound';
 
 const appRoutes = [
   { path: '/login', title: 'Login' },
@@ -46,7 +48,13 @@ export default function App() {
               <Route
                 key={route.path}
                 path={route.path}
-                element={<PlaceholderPage title={route.title} />}
+                element={
+                  route.path === '/dashboard' ? (
+                    <Dashboard />
+                  ) : (
+                    <PlaceholderPage title={route.title} />
+                  )
+                }
               />
             ))}
         </Route>
@@ -72,7 +80,7 @@ export default function App() {
             />
           ))}
 
-        <Route path="*" element={<PlaceholderPage title="Page Not Found" />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );

@@ -187,3 +187,80 @@ button {
     padding: 12px 8px;
   }
 }
+
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  color: #64748b;
+}
+
+.loading-spinner {
+  animation: loading-spin 1s linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  color: #dc2626;
+  text-align: center;
+}
+
+.error-state p {
+  margin: 0;
+}
+
+.error-state button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #dc2626;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.error-state button:hover {
+  background: #b91c1c;
+}
+
+.not-found-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  gap: 12px;
+  color: #64748b;
+  text-align: center;
+}
+
+.not-found-state h1 {
+  margin: 0;
+  color: #1e293b;
+}
+
+.not-found-state p {
+  margin: 0;
+}
+
+.not-found-state a {
+  margin-top: 8px;
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.not-found-state a:hover {
+  text-decoration: underline;
+}
