@@ -8,6 +8,8 @@ import { registerErrorHandler } from './middleware/error-handler.js';
 import { registerSecurity } from './middleware/security.js';
 import { healthRoutes } from './routes/health.js';
 
+import { registerAuthentication } from './middleware/authentication.js';
+
 export async function buildApp(env: Env): Promise<FastifyInstance> {
   const app = Fastify({
     logger: createLogger(env),
@@ -29,6 +31,8 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
     registerErrorHandler(app);
 
     await registerSecurity(app);
+
+    await registerAuthentication(app);
 
     await app.register(healthRoutes, {
       prefix: '/api',
