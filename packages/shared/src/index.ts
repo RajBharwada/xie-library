@@ -11,3 +11,9 @@ export const HealthResponseSchema = z.object({
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export { STAFF_ROLES, StaffRoleSchema, TOTP_REQUIRED_ROLES, requiresTotp } from './auth/roles.js';
+
+export type { StaffRole } from './auth/roles.js';
+
+export * from './auth/contracts.js';
