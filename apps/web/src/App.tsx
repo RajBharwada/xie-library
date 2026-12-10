@@ -1,4 +1,5 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import AppLayout from './components/AppLayout';
 
 const appRoutes = [
   { path: '/login', title: 'Login' },
@@ -17,17 +18,10 @@ const appRoutes = [
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
-    <main>
+    <section>
       <h1>{title}</h1>
       <p>This page is under development.</p>
-      <nav>
-        {appRoutes.map((route) => (
-          <Link key={route.path} to={route.path}>
-            {route.title}
-          </Link>
-        ))}
-      </nav>
-    </main>
+    </section>
   );
 }
 
@@ -35,13 +29,49 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {appRoutes.map((route) => (
-          <Route
-            key={route.path}
-            path={route.path}
-            element={<PlaceholderPage title={route.title} />}
-          />
-        ))}
+        <Route element={<AppLayout />}>
+          {appRoutes
+            .filter((route) =>
+              [
+                '/dashboard',
+                '/people',
+                '/admin',
+                '/admin/settings',
+                '/admin/staff',
+                '/admin/devices',
+                '/admin/audit',
+              ].includes(route.path),
+            )
+            .map((route) => (
+              <Route
+                key={route.path}
+                path={route.path}
+                element={<PlaceholderPage title={route.title} />}
+              />
+            ))}
+        </Route>
+
+        {appRoutes
+          .filter(
+            (route) =>
+              ![
+                '/dashboard',
+                '/people',
+                '/admin',
+                '/admin/settings',
+                '/admin/staff',
+                '/admin/devices',
+                '/admin/audit',
+              ].includes(route.path),
+          )
+          .map((route) => (
+            <Route
+              key={route.path}
+              path={route.path}
+              element={<PlaceholderPage title={route.title} />}
+            />
+          ))}
+
         <Route path="*" element={<PlaceholderPage title="Page Not Found" />} />
       </Routes>
     </BrowserRouter>

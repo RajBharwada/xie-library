@@ -12,6 +12,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
     "@xie-library/shared": "0.1.0",
+    "lucide-react": "1.89.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-is": "^18.3.1",
