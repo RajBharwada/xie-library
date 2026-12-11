@@ -15,7 +15,7 @@ describe('Kiosk API contracts', () => {
     expect(KioskModeSchema.safeParse('ENTRY').success).toBe(false);
   });
 
-    it('accepts a valid scan request', () => {
+  it('accepts a valid scan request', () => {
     expect(
       KioskScanRequestSchema.safeParse({
         scanId: '550e8400-e29b-41d4-a716-446655440000',
@@ -116,14 +116,14 @@ describe('Kiosk API contracts', () => {
     expect(result.success).toBe(false);
   });
 
-it('rejects extra fields such as deviceId in a scan request', () => {
-  expect(
-    KioskScanRequestSchema.safeParse({
-      scanId: '550e8400-e29b-41d4-a716-446655440000',
-      barcode: 'STUDENT-001',
-      scannedAt: '2026-12-10T10:00:00.000Z',
-      deviceId: 'KIOSK-001',
-    }).success,
-  ).toBe(false);
-});
+  it('rejects extra fields such as deviceId in a scan request', () => {
+    expect(
+      KioskScanRequestSchema.safeParse({
+        scanId: '550e8400-e29b-41d4-a716-446655440000',
+        barcode: 'STUDENT-001',
+        scannedAt: '2026-12-10T10:00:00.000Z',
+        deviceId: 'KIOSK-001',
+      }).success,
+    ).toBe(false);
+  });
 });

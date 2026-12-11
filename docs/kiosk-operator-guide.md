@@ -6,7 +6,7 @@ The kiosk is intended to record library attendance by scanning a student's or fa
 
 This guide describes the current kiosk interface and the intended attendance workflow.
 
-> **Development status:** The kiosk is under development. The frontend screen and scan decision logic exist, but the database-backed attendance service and complete application integration are not finished. Do not use this version to record official attendance.
+> **Development status:** The kiosk frontend, scan decision logic, offline queue, and synchronization worker have been implemented and tested independently. Database-backed attendance, production kiosk authentication, credential provisioning, production route registration, and authenticated production synchronization remain pending. Do not use this version to record official attendance.
 
 ## 2. Kiosk screen
 
@@ -43,23 +43,41 @@ Once the kiosk is connected to a working application and attendance service:
 
 ## 4. Attendance modes
 
-The system is designed to support two administrator-configured modes. Visitors must not choose the mode themselves.
+The system supports two administrator-configured modes. Visitors must not choose the mode themselves.
 
 ### ENTRY_ONLY
 
 - A valid scan records an entry.
 - Visitors do not need to scan again when leaving.
-- Repeated entry scans for the same person within 10 minutes are treated as duplicates.
-- A scheduled end-of-day process is intended to close attendance records that remain open.
+- Repeated scans are checked against the last successful attendance-changing action, regardless of its previous action.
+- The default duplicate window is 600 seconds (10 minutes).
+- The duplicate window is configurable from 1 to 86400 seconds.
+- ENTRY_ONLY visits do not require exit scans.
+- Automatic closure does not apply to ENTRY_ONLY visits.
 
 ### ENTRY_EXIT
 
 - The first valid scan records entry and displays WELCOME.
-- The next valid scan records exit and displays GOODBYE.
-- Repeating the same action within 60 seconds is treated as a duplicate.
-- A legitimate exit shortly after entry must still be allowed.
+- A subsequent valid scan records exit and displays GOODBYE, subject to duplicate protection.
+- Duplicate protection applies regardless of the previous attendance action.
+- The default duplicate window is 60 seconds.
+- The duplicate window is configurable from 1 to 86400 seconds.
+- Under the proposed policy, an exit scan within the duplicate window after entry is rejected. This policy remains subject to librarian approval.
 
-**Important:** These rules currently exist in the backend decision logic, but they are not yet connected to a live database-backed attendance service. The end-of-day closing process is also pending.
+### Automatic closure
+
+Automatic closure applies exclusively to open ENTRY_EXIT visits.
+
+When an eligible visit is automatically closed:
+
+- `auto_closed` is set to `true`.
+- `exit_at` remains `NULL`.
+- The visit is excluded from duration calculations.
+- The original attendance history is preserved.
+
+Automatic closure is a separate backend responsibility and is not implemented by the kiosk decision engine.
+
+**Important:** These rules describe the agreed attendance behaviour. Database-backed persistence, production authentication, and automatic closure are still pending integration.
 
 ## 5. Handling messages
 
@@ -83,16 +101,19 @@ The system is designed to support two administrator-configured modes. Visitors m
 
 ## 7. Features still pending
 
-The following items are not yet complete:
+The following production capabilities are not yet complete:
 
 - Database-backed student and faculty lookup.
-- Database-backed attendance recording and duplicate protection.
+- Database-backed attendance recording and concurrency-safe duplicate protection.
 - Registration of the kiosk route in the main API application.
-- Administrator configuration for the attendance mode.
-- Automatic end-of-day attendance closing.
-- Offline scan queue and safe synchronization after connectivity returns.
+- Production kiosk authentication and credential provisioning.
+- Administrator configuration connected to persistent settings.
+- Automatic closure of eligible ENTRY_EXIT visits.
+- Authenticated production synchronization of queued scans.
 - Physical barcode scanner acceptance testing.
 - Full deployment and production verification.
+
+The offline queue and synchronization worker have been implemented and tested independently. Their implementation does not mean production synchronization is enabled.
 
 ## 8. Support information
 

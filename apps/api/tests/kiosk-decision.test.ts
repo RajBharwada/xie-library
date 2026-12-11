@@ -1,10 +1,6 @@
-
 import { describe, expect, it } from 'vitest';
 
-import {
-  decideKioskScan,
-  type KioskScanDecisionInput,
-} from '../src/lib/kiosk/decision.js';
+import { decideKioskScan, type KioskScanDecisionInput } from '../src/lib/kiosk/decision.js';
 
 const person = {
   firstName: 'Aarav',
@@ -29,9 +25,7 @@ const baseInput: KioskScanDecisionInput = {
 
 describe('Kiosk scan decision engine', () => {
   it('rejects an unknown barcode', () => {
-    expect(
-      decideKioskScan({ ...baseInput, person: null }).outcome,
-    ).toBe('INVALID_ID');
+    expect(decideKioskScan({ ...baseInput, person: null }).outcome).toBe('INVALID_ID');
   });
 
   it('rejects an inactive person', () => {

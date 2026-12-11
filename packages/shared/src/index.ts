@@ -13,7 +13,6 @@ export const HealthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
-
 // Kiosk configuration
 export const KioskModeSchema = z.enum(['ENTRY_ONLY', 'ENTRY_EXIT']);
 
@@ -22,11 +21,13 @@ export type KioskMode = z.infer<typeof KioskModeSchema>;
 // Kiosk scan request
 // Device identity comes from authenticated kiosk context, never the request body.
 // Both online and offline scans use the same contract.
-export const KioskScanRequestSchema = z.object({
-  scanId: z.uuid({ version: 'v4' }),
-  barcode: z.string().trim().min(1).max(128),
-  scannedAt: z.iso.datetime(),
-}).strict();
+export const KioskScanRequestSchema = z
+  .object({
+    scanId: z.uuid({ version: 'v4' }),
+    barcode: z.string().trim().min(1).max(128),
+    scannedAt: z.iso.datetime(),
+  })
+  .strict();
 
 export type KioskScanRequest = z.infer<typeof KioskScanRequestSchema>;
 

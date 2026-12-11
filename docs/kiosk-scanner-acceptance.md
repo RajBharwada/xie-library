@@ -6,7 +6,7 @@ This checklist is used to verify that the library barcode scanner and kiosk inte
 
 It covers scanner input, kiosk behaviour, attendance responses, error handling, and the attendance rules.
 
-> **Current status:** Frontend component and API-client tests exist. Physical scanner testing and live attendance testing have not yet been completed. Backend integration is required before the attendance-related checks can pass.
+> **Current status:** Frontend, API-client, offline queue, and synchronization worker tests exist. Physical scanner testing and live database-backed attendance testing have not yet been completed. Production synchronization remains disabled pending authentication and backend integration.
 
 ## 2. Test setup
 
@@ -62,24 +62,27 @@ These checks must be performed after the decision engine is connected to the dat
 
 ### ENTRY_ONLY mode
 
-- [ ] A valid first scan records entry.
+- [ ] A valid scan records entry.
 - [ ] The screen displays WELCOME for an accepted entry.
 - [ ] No exit scan is required.
-- [ ] A repeated entry scan within 10 minutes is rejected as ALREADY LOGGED.
-- [ ] A scan after the 10-minute duplicate window can be processed according to the attendance rules.
-- [ ] The configured end-of-day process closes attendance records that remain open.
-- [ ] Automatically closed records are marked as auto-closed.
-- [ ] Automatically closed records do not receive a fabricated exit time.
-- [ ] Automatically closed records are excluded from visit-duration calculations and counted separately.
+- [ ] Automatic closure is not applied to ENTRY_ONLY visits.
+- [ ] A repeated scan within the configured duplicate window is rejected, regardless of the previous attendance action.
+- [ ] The default duplicate window is 600 seconds.
+- [ ] The configured duplicate window is restricted to 1–86400 seconds.
 
 ### ENTRY_EXIT mode
 
 - [ ] The first valid scan records entry and displays WELCOME.
 - [ ] A subsequent valid scan records exit and displays GOODBYE.
-- [ ] An exit shortly after entry is allowed.
-- [ ] Repeating an entry action within 60 seconds is rejected.
-- [ ] Repeating an exit action within 60 seconds is rejected.
-- [ ] Duplicate protection is enforced by the database transaction or equivalent concurrency-safe mechanism.
+- [ ] Duplicate protection applies regardless of the previous attendance action.
+- [ ] The default duplicate window is 60 seconds.
+- [ ] The configured duplicate window is restricted to 1–86400 seconds.
+- [ ] Under the proposed policy, an exit within the duplicate window after entry is rejected. Verify this only after librarian approval.
+- [ ] Automatic closure applies exclusively to eligible open ENTRY_EXIT visits.
+- [ ] Automatically closed visits have `auto_closed=true`.
+- [ ] Automatically closed visits retain `exit_at=NULL`.
+- [ ] Automatically closed visits are excluded from duration calculations.
+- [ ] Duplicate protection is enforced through a concurrency-safe mechanism.
 
 ## 6. Reliability and failure checks
 
@@ -89,7 +92,17 @@ These checks must be performed after the decision engine is connected to the dat
 - [ ] Concurrent scans for the same person do not create duplicate attendance records.
 - [ ] The API does not expose barcode values in application logs.
 - [ ] The system handles the expected scanning load, including a test of 50 scans per minute.
-- [ ] If offline queue support is implemented, queued scans are retained safely and synchronized without duplicate records after reconnection.
+- [ ] A scan is persisted in the offline queue before its first network transmission.
+- [ ] The scan ID and original timestamp remain unchanged across retries.
+- [ ] Older unresolved scans are not overtaken by newer scans.
+- [ ] Authentication-blocked scans prevent further synchronization until authentication is restored.
+- [ ] Synchronization is coordinated across browser tabs.
+- [ ] API requests use a bounded timeout.
+- [ ] Ambiguous network failures preserve the original queued request.
+- [ ] Queued requests are validated against the complete shared request schema.
+- [ ] Stored error information is sanitized and bounded.
+- [ ] Queued scans are retained safely and can be retried without changing their identity.
+- [ ] Production synchronization remains disabled until authenticated backend integration is approved.
 
 ## 7. Physical scanner checks
 
@@ -121,9 +134,12 @@ The kiosk should not be approved for production until:
 2. All five response outcomes are verified against the integrated backend.
 3. Both attendance modes pass their respective attendance checks.
 4. Duplicate protection is verified under concurrent requests.
-5. Failure handling does not create false successful attendance records.
-6. End-of-day closing is verified for ENTRY_ONLY mode.
-7. Offline behaviour is tested if offline queue support is included in the release.
+5. ENTRY_ONLY visits are not automatically closed.
+6. Automatic closure is verified exclusively for eligible ENTRY_EXIT visits.
+7. Automatically closed visits preserve `exit_at=NULL` and are excluded from duration calculations.
+8. Offline queue ordering, persistence, retry, timeout, and authentication-blocking behaviour pass their regression tests.
+9. Cross-tab synchronization coordination is verified.
+10. Production authentication, credential provisioning, and authenticated synchronization are verified.
 
 **Final result:** Pending
 

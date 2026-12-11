@@ -69,4 +69,35 @@ describe('parseKioskSettings', () => {
       }),
     ).toThrow('Invalid kiosk settings configuration');
   });
+
+  it.each(['duplicateWindowEntryOnlySeconds', 'duplicateWindowEntryExitSeconds'] as const)(
+    'accepts the minimum and maximum values for %s',
+    (setting) => {
+      expect(
+        parseKioskSettings({
+          ...validSettings,
+          [setting]: 1,
+        })[setting],
+      ).toBe(1);
+
+      expect(
+        parseKioskSettings({
+          ...validSettings,
+          [setting]: 86400,
+        })[setting],
+      ).toBe(86400);
+    },
+  );
+
+  it.each(['duplicateWindowEntryOnlySeconds', 'duplicateWindowEntryExitSeconds'] as const)(
+    'rejects values above 86400 for %s',
+    (setting) => {
+      expect(() =>
+        parseKioskSettings({
+          ...validSettings,
+          [setting]: 86401,
+        }),
+      ).toThrow('Invalid kiosk settings configuration');
+    },
+  );
 });

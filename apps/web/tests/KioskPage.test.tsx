@@ -1,23 +1,29 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 import type { KioskScanResponse } from '@xie-library/shared';
 
-const { mockScanLibraryId, mockEnqueueScan, mockGetPendingScanCount } = vi.hoisted(() => ({
-  mockScanLibraryId: vi.fn(),
-  mockEnqueueScan: vi.fn(),
-  mockGetPendingScanCount: vi.fn(),
-}));
+const { mockScanLibraryId, mockEnqueueScanRequest, mockGetPendingScanCount, mockSyncPendingScans } =
+  vi.hoisted(() => ({
+    mockScanLibraryId: vi.fn(),
+    mockEnqueueScanRequest: vi.fn(),
+    mockGetPendingScanCount: vi.fn(),
+    mockSyncPendingScans: vi.fn(),
+  }));
 
 vi.mock('../src/kiosk/kioskApi', () => ({
   scanLibraryId: mockScanLibraryId,
 }));
 
 vi.mock('../src/kiosk/offline/scanQueue', () => ({
-  enqueueScan: mockEnqueueScan,
+  enqueueScanRequest: mockEnqueueScanRequest,
   getPendingScanCount: mockGetPendingScanCount,
+}));
+
+vi.mock('../src/kiosk/offline/syncPendingScans', () => ({
+  syncPendingScans: mockSyncPendingScans,
 }));
 
 import { KioskPage } from '../src/kiosk/KioskPage';
@@ -29,17 +35,61 @@ const person = {
   department: 'Computer Engineering',
 };
 
+beforeEach(() => {
+  mockGetPendingScanCount.mockResolvedValue(0);
+
+  mockEnqueueScanRequest.mockImplementation(async (request) => ({
+    id: request.scanId,
+    barcode: request.barcode,
+    scannedAt: request.scannedAt,
+    status: 'PENDING',
+    attempts: 0,
+  }));
+
+  mockSyncPendingScans.mockImplementation(async (submit) => {
+    const calls = mockEnqueueScanRequest.mock.calls;
+    const request = calls[calls.length - 1][0];
+
+    const queuedScan = {
+      id: request.scanId,
+      barcode: request.barcode,
+      scannedAt: request.scannedAt,
+      status: 'PENDING',
+      attempts: 0,
+    };
+
+    try {
+      const response = await submit(queuedScan);
+
+      return {
+        recovered: 0,
+        processed: 1,
+        failed: 0,
+        skipped: 0,
+        responses: [{ scanId: request.scanId, response }],
+      };
+    } catch {
+      return {
+        recovered: 0,
+        processed: 0,
+        failed: 1,
+        skipped: 0,
+        responses: [],
+      };
+    }
+  });
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+
   Object.defineProperty(navigator, 'onLine', {
     configurable: true,
     value: true,
   });
 });
-
-mockGetPendingScanCount.mockResolvedValue(0);
 
 async function submitBarcode(barcode = 'STUDENT-001') {
   const input = screen.getByLabelText('Library ID Barcode');
@@ -51,7 +101,9 @@ async function submitBarcode(barcode = 'STUDENT-001') {
   fireEvent.submit(input.closest('form')!);
 
   await act(async () => {
-    await Promise.resolve();
+    for (let i = 0; i < 8; i += 1) {
+      await Promise.resolve();
+    }
   });
 }
 
@@ -118,15 +170,21 @@ describe('KioskPage', () => {
 
     await submitBarcode();
 
+    expect(mockEnqueueScanRequest).toHaveBeenCalledTimes(1);
+    expect(mockSyncPendingScans).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
 
-    expect(mockScanLibraryId).toHaveBeenCalledWith(
-  expect.objectContaining({
-    scanId: expect.any(String),
-    barcode: 'STUDENT-001',
-    scannedAt: expect.any(String),
-  }),
-);
+    expect(mockEnqueueScanRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scanId: expect.any(String),
+        barcode: 'STUDENT-001',
+        scannedAt: expect.any(String),
+      }),
+    );
+
+    expect(mockEnqueueScanRequest.mock.invocationCallOrder[0]).toBeLessThan(
+      mockScanLibraryId.mock.invocationCallOrder[0],
+    );
   });
 
   it('displays the student first name and department', async () => {
@@ -152,9 +210,9 @@ describe('KioskPage', () => {
 
     await submitBarcode();
 
-    expect(screen.getByRole('heading', { name: 'SCAN FAILED' })).toBeTruthy();
-
-    expect(screen.getByText('Please scan again.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'OFFLINE — SCAN SAVED' })).toBeTruthy();
+    expect(mockEnqueueScanRequest).toHaveBeenCalledTimes(1);
+    expect(mockScanLibraryId).toHaveBeenCalledTimes(1);
   });
 
   it('saves a scan locally when the browser is offline without claiming attendance was recorded', async () => {
@@ -163,7 +221,7 @@ describe('KioskPage', () => {
       value: false,
     });
 
-    mockEnqueueScan.mockResolvedValue({
+    mockEnqueueScanRequest.mockResolvedValue({
       id: 'offline-scan-1',
       barcode: 'STUDENT-001',
       scannedAt,
@@ -175,7 +233,15 @@ describe('KioskPage', () => {
 
     await submitBarcode();
 
-    expect(mockEnqueueScan).toHaveBeenCalledWith('STUDENT-001');
+    expect(mockEnqueueScanRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        barcode: 'STUDENT-001',
+        scanId: expect.any(String),
+        scannedAt: expect.any(String),
+      }),
+    );
+
+    expect(mockSyncPendingScans).not.toHaveBeenCalled();
     expect(mockScanLibraryId).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'OFFLINE — SCAN SAVED' })).toBeTruthy();
     expect(screen.getByText(/Attendance has not been confirmed/)).toBeTruthy();
@@ -187,13 +253,14 @@ describe('KioskPage', () => {
       value: false,
     });
 
-    mockEnqueueScan.mockRejectedValue(new Error('Storage unavailable'));
+    mockEnqueueScanRequest.mockRejectedValue(new Error('Storage unavailable'));
 
     render(<KioskPage />);
 
     await submitBarcode();
 
     expect(screen.getByRole('heading', { name: 'SCAN FAILED' })).toBeTruthy();
+    expect(mockSyncPendingScans).not.toHaveBeenCalled();
     expect(mockScanLibraryId).not.toHaveBeenCalled();
   });
 
@@ -208,6 +275,7 @@ describe('KioskPage', () => {
     });
 
     render(<KioskPage />);
+    expect(navigator.onLine).toBe(true);
 
     await submitBarcode();
 
@@ -232,6 +300,7 @@ describe('KioskPage', () => {
     );
 
     render(<KioskPage />);
+    expect(navigator.onLine).toBe(true);
 
     const input = screen.getByLabelText('Library ID Barcode');
     const form = input.closest('form')!;
@@ -243,6 +312,14 @@ describe('KioskPage', () => {
     fireEvent.submit(form);
     fireEvent.submit(form);
 
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) {
+        await Promise.resolve();
+      }
+    });
+
+    expect(mockEnqueueScanRequest).toHaveBeenCalledTimes(1);
+    expect(mockSyncPendingScans).toHaveBeenCalledTimes(1);
     expect(mockScanLibraryId).toHaveBeenCalledTimes(1);
 
     expect(screen.getByRole('heading', { name: 'Processing Scan...' })).toBeTruthy();

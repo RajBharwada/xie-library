@@ -119,6 +119,31 @@ describe('Kiosk offline scan queue', () => {
     expect(scan.attempts).toBe(0);
   });
 
+  it.each([
+    {
+      scanId: 'not-a-uuid',
+      barcode: 'STUDENT-INVALID',
+      scannedAt: '2026-12-10T10:00:00.000Z',
+    },
+    {
+      scanId: '550e8400-e29b-41d4-a716-446655440000',
+      barcode: 'STUDENT-INVALID',
+      scannedAt: 'not-a-date',
+    },
+    {
+      scanId: '550e8400-e29b-41d4-a716-446655440000',
+      barcode: 'STUDENT-INVALID',
+      scannedAt: '2026-12-10T10:00:00.000Z',
+      unexpectedField: true,
+    },
+  ])('rejects an invalid complete scan request', async (request) => {
+    await expect(enqueueScanRequest(request as never)).rejects.toThrow(
+      'Invalid kiosk scan request.',
+    );
+
+    expect(await getPendingScanCount()).toBe(0);
+  });
+
   it('rejects a duplicate scan request ID instead of overwriting the existing scan', async () => {
     const scanRequest = {
       scanId: '550e8400-e29b-41d4-a716-446655440001',
@@ -286,17 +311,37 @@ describe('Kiosk offline scan queue', () => {
     const scan = await enqueueScan('STUDENT-REJECTED');
     const claimed = await claimScan(scan.id);
 
-    expect(
-      await rejectScan(scan.id, claimed!.claimToken!, 'Invalid attendance state'),
-    ).toBe(true);
+    expect(await rejectScan(scan.id, claimed!.claimToken!, 'Invalid attendance state')).toBe(true);
 
     const rejected = await getRejectedScans();
 
     expect(rejected).toHaveLength(1);
     expect(rejected[0].id).toBe(scan.id);
     expect(rejected[0].status).toBe('REJECTED');
-    expect(rejected[0].lastError).toBe('Invalid attendance state');
+    expect(rejected[0].lastError).toBe('Scan request rejected.');
     expect(await getPendingScanCount()).toBe(0);
+  });
+
+  it('does not persist arbitrary or sensitive error messages', async () => {
+    const scan = await enqueueScan('STUDENT-SANITIZED-ERROR');
+    const claimed = await claimScan(scan.id);
+
+    const sensitiveMessage = 'Temporary server failure: password=secret-token-123456789';
+
+    expect(
+      await scheduleScanRetry(
+        scan.id,
+        claimed!.claimToken!,
+        '2026-12-11T13:00:00.000Z',
+        sensitiveMessage,
+      ),
+    ).toBe(true);
+
+    const pending = await getPendingScans();
+
+    expect(pending[0].lastError).toBe('Temporary synchronization failure.');
+    expect(pending[0].lastError).not.toContain('secret-token');
+    expect(pending[0].lastError!.length).toBeLessThanOrEqual(80);
   });
 
   it('blocks a scan after an authentication failure', async () => {
@@ -304,12 +349,11 @@ describe('Kiosk offline scan queue', () => {
     const claimed = await claimScan(scan.id);
 
     expect(
-      await blockScanForAuthentication(
-        scan.id,
-        claimed!.claimToken!,
-        'Authentication expired',
-      ),
+      await blockScanForAuthentication(scan.id, claimed!.claimToken!, 'Authentication expired'),
     ).toBe(true);
+
+    const blocked = await getRejectedScans();
+    expect(blocked).toHaveLength(0);
 
     expect(await getPendingScanCount()).toBe(0);
   });
@@ -318,11 +362,7 @@ describe('Kiosk offline scan queue', () => {
     const scan = await enqueueScan('STUDENT-AUTH-RESUME');
     const claimed = await claimScan(scan.id);
 
-    await blockScanForAuthentication(
-      scan.id,
-      claimed!.claimToken!,
-      'Authentication expired',
-    );
+    await blockScanForAuthentication(scan.id, claimed!.claimToken!, 'Authentication expired');
 
     expect(await resumeAuthenticationBlockedScans()).toBe(1);
     expect(await getPendingScanCount()).toBe(1);
@@ -334,12 +374,7 @@ describe('Kiosk offline scan queue', () => {
     const retryAt = '2026-12-11T12:30:00.000Z';
 
     expect(
-      await scheduleScanRetry(
-        scan.id,
-        claimed!.claimToken!,
-        retryAt,
-        'Temporary server failure',
-      ),
+      await scheduleScanRetry(scan.id, claimed!.claimToken!, retryAt, 'Temporary server failure'),
     ).toBe(true);
 
     const pending = await getPendingScans();
@@ -349,7 +384,7 @@ describe('Kiosk offline scan queue', () => {
     expect(pending[0].barcode).toBe(scan.barcode);
     expect(pending[0].scannedAt).toBe(scan.scannedAt);
     expect(pending[0].nextAttemptAt).toBe(retryAt);
-    expect(pending[0].lastError).toBe('Temporary server failure');
+    expect(pending[0].lastError).toBe('Temporary synchronization failure.');
     expect(pending[0].attempts).toBe(1);
   });
 
@@ -358,13 +393,7 @@ describe('Kiosk offline scan queue', () => {
     const claimed = await claimScan(scan.id);
 
     await expect(
-      scheduleScanRetry(
-        scan.id,
-        claimed!.claimToken!,
-        'not-a-date',
-        'Temporary failure',
-      ),
+      scheduleScanRetry(scan.id, claimed!.claimToken!, 'not-a-date', 'Temporary failure'),
     ).rejects.toThrow('Retry time must be a valid date.');
   });
-
 });

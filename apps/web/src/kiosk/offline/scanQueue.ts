@@ -1,10 +1,7 @@
+import { KioskScanRequestSchema } from '@xie-library/shared';
 import type { KioskScanRequest } from '@xie-library/shared';
 
-export type QueuedScanStatus =
-  | 'PENDING'
-  | 'SYNCING'
-  | 'REJECTED'
-  | 'AUTH_BLOCKED';
+export type QueuedScanStatus = 'PENDING' | 'SYNCING' | 'REJECTED' | 'AUTH_BLOCKED';
 
 export interface QueuedScan {
   id: string;
@@ -14,14 +11,41 @@ export interface QueuedScan {
   attempts: number;
   syncStartedAt?: string;
   claimToken?: string;
-nextAttemptAt?: string;
-lastError?: string;
+  nextAttemptAt?: string;
+  lastError?: string;
 }
 
 const DATABASE_NAME = 'xie-library-kiosk';
 const DATABASE_VERSION = 1;
 const STORE_NAME = 'pending-scans';
 const DEFAULT_STALE_AFTER_MS = 2 * 60 * 1000;
+
+const MAX_STORED_ERROR_LENGTH = 80;
+
+function sanitizeScanError(reason: string): string {
+  const normalizedReason = reason.toLowerCase();
+
+  let safeMessage = 'Scan synchronization failed.';
+
+  if (normalizedReason.includes('auth')) {
+    safeMessage = 'Authentication required.';
+  } else if (
+    normalizedReason.includes('invalid attendance') ||
+    normalizedReason.includes('rejected') ||
+    normalizedReason.includes('request failed')
+  ) {
+    safeMessage = 'Scan request rejected.';
+  } else if (
+    normalizedReason.includes('temporary') ||
+    normalizedReason.includes('server') ||
+    normalizedReason.includes('network') ||
+    normalizedReason.includes('timeout')
+  ) {
+    safeMessage = 'Temporary synchronization failure.';
+  }
+
+  return safeMessage.slice(0, MAX_STORED_ERROR_LENGTH);
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -58,19 +82,19 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function enqueueScanRequest(
-  scanRequest: KioskScanRequest,
-): Promise<QueuedScan> {
-  const normalizedBarcode = scanRequest.barcode.trim();
+export async function enqueueScanRequest(scanRequest: KioskScanRequest): Promise<QueuedScan> {
+  const parsedRequest = KioskScanRequestSchema.safeParse(scanRequest);
 
-  if (!normalizedBarcode) {
-    throw new Error('Barcode cannot be empty.');
+  if (!parsedRequest.success) {
+    throw new Error('Invalid kiosk scan request.');
   }
 
+  const validatedRequest = parsedRequest.data;
+
   const scan: QueuedScan = {
-    id: scanRequest.scanId,
-    barcode: normalizedBarcode,
-    scannedAt: scanRequest.scannedAt,
+    id: validatedRequest.scanId,
+    barcode: validatedRequest.barcode,
+    scannedAt: validatedRequest.scannedAt,
     status: 'PENDING',
     attempts: 0,
   };
@@ -92,7 +116,6 @@ export async function enqueueScanRequest(
   } finally {
     database.close();
   }
-
   return scan;
 }
 
@@ -355,26 +378,17 @@ async function updateClaimedScan(
       request.onsuccess = () => {
         const scan = request.result as QueuedScan | undefined;
 
-        if (
-          !scan ||
-          scan.status !== 'SYNCING' ||
-          scan.claimToken !== claimToken
-        ) {
+        if (!scan || scan.status !== 'SYNCING' || scan.claimToken !== claimToken) {
           return;
         }
 
-        const {
-          claimToken: _claimToken,
-          syncStartedAt: _syncStartedAt,
-          ...cleanScan
-        } = scan;
+        const { claimToken: _claimToken, syncStartedAt: _syncStartedAt, ...cleanScan } = scan;
 
         store.put(update(cleanScan));
         updated = true;
       };
 
-      request.onerror = () =>
-        reject(request.error ?? new Error('Unable to update queued scan.'));
+      request.onerror = () => reject(request.error ?? new Error('Unable to update queued scan.'));
 
       transaction.oncomplete = () => resolve(updated);
       transaction.onerror = () =>
@@ -387,15 +401,11 @@ async function updateClaimedScan(
   }
 }
 
-export async function rejectScan(
-  id: string,
-  claimToken: string,
-  reason: string,
-): Promise<boolean> {
+export async function rejectScan(id: string, claimToken: string, reason: string): Promise<boolean> {
   return updateClaimedScan(id, claimToken, (scan) => ({
     ...scan,
     status: 'REJECTED',
-    lastError: reason,
+    lastError: sanitizeScanError(reason),
   }));
 }
 
@@ -407,7 +417,7 @@ export async function blockScanForAuthentication(
   return updateClaimedScan(id, claimToken, (scan) => ({
     ...scan,
     status: 'AUTH_BLOCKED',
-    lastError: reason,
+    lastError: sanitizeScanError(reason),
   }));
 }
 
@@ -425,7 +435,7 @@ export async function scheduleScanRetry(
     ...scan,
     status: 'PENDING',
     nextAttemptAt,
-    lastError: reason,
+    lastError: sanitizeScanError(reason),
   }));
 }
 
@@ -445,8 +455,7 @@ export async function getRejectedScans(): Promise<QueuedScan[]> {
           .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));
       };
 
-      request.onerror = () =>
-        reject(request.error ?? new Error('Unable to read rejected scans.'));
+      request.onerror = () => reject(request.error ?? new Error('Unable to read rejected scans.'));
 
       transaction.oncomplete = () => resolve(rejectedScans);
       transaction.onerror = () =>
@@ -495,6 +504,35 @@ export async function resumeAuthenticationBlockedScans(): Promise<number> {
         reject(transaction.error ?? new Error('Unable to resume blocked scans.'));
       transaction.onabort = () =>
         reject(transaction.error ?? new Error('Blocked scan update aborted.'));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export async function hasAuthenticationBlockedScans(): Promise<boolean> {
+  const database = await openDatabase();
+
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, 'readonly');
+      const request = transaction.objectStore(STORE_NAME).getAll();
+
+      let hasBlockedScans = false;
+
+      request.onsuccess = () => {
+        const scans = request.result as QueuedScan[];
+        hasBlockedScans = scans.some((scan) => scan.status === 'AUTH_BLOCKED');
+      };
+
+      request.onerror = () =>
+        reject(request.error ?? new Error('Unable to inspect authentication-blocked scans.'));
+
+      transaction.oncomplete = () => resolve(hasBlockedScans);
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Unable to inspect authentication-blocked scans.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('Authentication-blocked scan inspection aborted.'));
     });
   } finally {
     database.close();

@@ -1,9 +1,10 @@
-
 import { KioskScanResponseSchema } from '@xie-library/shared';
 
 import type { KioskScanRequest, KioskScanResponse } from '@xie-library/shared';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+
+const API_REQUEST_TIMEOUT_MS = 10_000;
 
 export class KioskApiError extends Error {
   constructor(
@@ -44,31 +45,46 @@ function parseRetryAfter(value: string | null): number | null {
   return Math.max(0, dateMs - Date.now());
 }
 
-export async function scanLibraryId(
-  scanRequest: KioskScanRequest,
-): Promise<KioskScanResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/kiosk/scan`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(scanRequest),
-  });
+export async function scanLibraryId(scanRequest: KioskScanRequest): Promise<KioskScanResponse> {
+  const controller = new AbortController();
 
-  if (!response.ok) {
-    throw new KioskApiError(
-      `Kiosk API request failed (${response.status}).`,
-      response.status,
-      parseRetryAfter(response.headers?.get?.('Retry-After') ?? null),
-    );
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, API_REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/kiosk/scan`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(scanRequest),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new KioskApiError(
+        `Kiosk API request failed (${response.status}).`,
+        response.status,
+        parseRetryAfter(response.headers?.get?.('Retry-After') ?? null),
+      );
+    }
+
+    const responseData: unknown = await response.json();
+    const parsedResponse = KioskScanResponseSchema.safeParse(responseData);
+
+    if (!parsedResponse.success) {
+      throw new Error('The server returned an invalid kiosk response.');
+    }
+
+    return parsedResponse.data;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('Kiosk API request timed out.', { cause: error });
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  const responseData: unknown = await response.json();
-  const parsedResponse = KioskScanResponseSchema.safeParse(responseData);
-
-  if (!parsedResponse.success) {
-    throw new Error('The server returned an invalid kiosk response.');
-  }
-
-  return parsedResponse.data;
 }

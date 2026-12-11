@@ -1,8 +1,4 @@
-
-import type {
-  KioskScanRequest,
-  KioskScanResponse,
-} from '@xie-library/shared';
+import type { KioskScanRequest, KioskScanResponse } from '@xie-library/shared';
 
 import type { KioskAuthContext } from '../../auth/types/context.js';
 
@@ -21,8 +17,5 @@ import type { KioskAuthContext } from '../../auth/types/context.js';
  * 6. Save attendance safely using a database transaction.
  */
 export interface KioskScanService {
-  scan(
-    context: KioskAuthContext,
-    request: KioskScanRequest,
-  ): Promise<KioskScanResponse>;
+  scan(context: KioskAuthContext, request: KioskScanRequest): Promise<KioskScanResponse>;
 }

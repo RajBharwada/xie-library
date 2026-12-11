@@ -1,12 +1,7 @@
-
 export type KioskMode = 'ENTRY_ONLY' | 'ENTRY_EXIT';
 
 export type KioskScanOutcome =
-  | 'WELCOME'
-  | 'GOODBYE'
-  | 'INVALID_ID'
-  | 'INACTIVE_ID'
-  | 'ALREADY_LOGGED';
+  'WELCOME' | 'GOODBYE' | 'INVALID_ID' | 'INACTIVE_ID' | 'ALREADY_LOGGED';
 
 export type AttendanceAction = 'ENTRY' | 'EXIT';
 
@@ -40,16 +35,8 @@ export interface KioskScanDecision {
   };
 }
 
-export function decideKioskScan(
-  input: KioskScanDecisionInput,
-): KioskScanDecision {
-  const {
-    person,
-    settings,
-    hasOpenVisit,
-    lastSuccessfulScanAtMs,
-    nowMs,
-  } = input;
+export function decideKioskScan(input: KioskScanDecisionInput): KioskScanDecision {
+  const { person, settings, hasOpenVisit, lastSuccessfulScanAtMs, nowMs } = input;
 
   if (person === null) {
     return { outcome: 'INVALID_ID' };
@@ -68,9 +55,7 @@ export function decideKioskScan(
   }
 
   const action: AttendanceAction =
-    settings.scanMode === 'entry_only' || !hasOpenVisit
-      ? 'ENTRY'
-      : 'EXIT';
+    settings.scanMode === 'entry_only' || !hasOpenVisit ? 'ENTRY' : 'EXIT';
 
   const duplicateWindowSeconds =
     settings.scanMode === 'entry_only'
@@ -79,18 +64,11 @@ export function decideKioskScan(
 
   const duplicateWindowMs = duplicateWindowSeconds * 1000;
 
-  const elapsedMs =
-    lastSuccessfulScanAtMs === null
-      ? null
-      : nowMs - lastSuccessfulScanAtMs;
+  const elapsedMs = lastSuccessfulScanAtMs === null ? null : nowMs - lastSuccessfulScanAtMs;
 
   // Apply duplicate protection regardless of the previous attendance action.
   // Only successful attendance-changing events should update this timestamp.
-  if (
-    elapsedMs !== null &&
-    elapsedMs >= 0 &&
-    elapsedMs < duplicateWindowMs
-  ) {
+  if (elapsedMs !== null && elapsedMs >= 0 && elapsedMs < duplicateWindowMs) {
     return {
       outcome: 'ALREADY_LOGGED',
       person: displayPerson,

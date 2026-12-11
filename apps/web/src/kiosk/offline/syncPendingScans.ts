@@ -1,4 +1,3 @@
-
 import { KioskApiError } from '../kioskApi';
 
 import {
@@ -6,6 +5,7 @@ import {
   claimScan,
   completeScan,
   getPendingScans,
+  hasAuthenticationBlockedScans,
   recoverInterruptedScans,
   rejectScan,
   scheduleScanRetry,
@@ -18,12 +18,17 @@ export interface SyncResult {
   processed: number;
   failed: number;
   skipped: number;
+  responses: Array<{
+    scanId: string;
+    response: unknown;
+  }>;
 }
 
 export type ScanSubmitter = (scan: QueuedScan) => Promise<unknown>;
 
 const BASE_RETRY_DELAY_MS = 1000;
 const MAX_RETRY_DELAY_MS = 5 * 60 * 1000;
+const SYNC_LOCK_NAME = 'xie-library-kiosk-sync';
 
 let activeSync: Promise<SyncResult> | null = null;
 
@@ -56,66 +61,59 @@ async function runSync(submit: ScanSubmitter): Promise<SyncResult> {
     processed: 0,
     failed: 0,
     skipped: 0,
+    responses: [],
   };
 
   result.recovered = await recoverInterruptedScans();
 
   const pendingScans = await getPendingScans();
+
+  if (await hasAuthenticationBlockedScans()) {
+    result.skipped = pendingScans.length;
+    return result;
+  }
+
   const nowMs = Date.now();
 
   for (const pendingScan of pendingScans) {
-    if (
-      pendingScan.nextAttemptAt &&
-      Date.parse(pendingScan.nextAttemptAt) > nowMs
-    ) {
+    if (pendingScan.nextAttemptAt && Date.parse(pendingScan.nextAttemptAt) > nowMs) {
       result.skipped += 1;
-      continue;
+      break;
     }
 
     const claimedScan = await claimScan(pendingScan.id);
 
     if (!claimedScan || !claimedScan.claimToken) {
       result.skipped += 1;
-      continue;
+      break;
     }
 
     const claimToken = claimedScan.claimToken;
+    let submittedResponse: unknown;
 
     try {
       // A resolved submitter promise means the server confirmed the scan.
-      await submit(claimedScan);
+      submittedResponse = await submit(claimedScan);
     } catch (error) {
       result.failed += 1;
 
       if (error instanceof KioskApiError && error.isAuthenticationFailure) {
-        await blockScanForAuthentication(
-          claimedScan.id,
-          claimToken,
-          error.message,
-        );
+        await blockScanForAuthentication(claimedScan.id, claimToken, error.message);
 
         // Do not submit further scans with invalid credentials.
         break;
       }
 
       if (isPermanentClientError(error)) {
-        await rejectScan(
-          claimedScan.id,
-          claimToken,
-          error.message,
-        );
+        await rejectScan(claimedScan.id, claimToken, error.message);
 
         // Preserve the rejected scan and continue with the remaining queue.
         continue;
       }
 
-      const retryAfterMs =
-        error instanceof KioskApiError ? error.retryAfterMs : null;
+      const retryAfterMs = error instanceof KioskApiError ? error.retryAfterMs : null;
 
-      const retryDelayMs = calculateRetryDelayMs(
-        claimedScan.attempts,
-        retryAfterMs,
-      );
+      const retryDelayMs = calculateRetryDelayMs(claimedScan.attempts, retryAfterMs);
 
       await scheduleScanRetry(
         claimedScan.id,
@@ -128,13 +126,14 @@ async function runSync(submit: ScanSubmitter): Promise<SyncResult> {
       break;
     }
 
-    const completed = await completeScan(
-      claimedScan.id,
-      claimToken,
-    );
+    const completed = await completeScan(claimedScan.id, claimToken);
 
     if (completed) {
       result.processed += 1;
+      result.responses.push({
+        scanId: claimedScan.id,
+        response: submittedResponse,
+      });
     } else {
       result.skipped += 1;
     }
@@ -143,18 +142,65 @@ async function runSync(submit: ScanSubmitter): Promise<SyncResult> {
   return result;
 }
 
-export function syncPendingScans(
-  submit: ScanSubmitter,
-): Promise<SyncResult> {
+function createSkippedSyncResult(): SyncResult {
+  return {
+    recovered: 0,
+    processed: 0,
+    failed: 0,
+    skipped: 1,
+    responses: [],
+  };
+}
+
+export function syncPendingScans(submit: ScanSubmitter): Promise<SyncResult> {
+  // Coalesce synchronization requests within this browser tab.
   if (activeSync) {
     return activeSync;
   }
 
-  const sync = runSync(submit).finally(() => {
-    if (activeSync === sync) {
-      activeSync = null;
-    }
-  });
+  // Fail closed if cross-tab coordination is unavailable.
+  const lockManager = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+
+  if (!lockManager) {
+    return Promise.resolve(createSkippedSyncResult());
+  }
+
+  let lockAcquired = false;
+
+  const sync = lockManager
+    .request<Promise<SyncResult>>(
+      SYNC_LOCK_NAME,
+      {
+        mode: 'exclusive',
+        ifAvailable: true,
+      },
+      async (lock) => {
+        // Another browser tab currently owns the synchronization lock.
+        if (!lock) {
+          return createSkippedSyncResult();
+        }
+
+        lockAcquired = true;
+
+        // Keep the browser lock until the asynchronous queue operation finishes.
+        return runSync(submit);
+      },
+    )
+    .then((result) => result)
+    .catch((error: unknown) => {
+      // Preserve errors from actual synchronization.
+      if (lockAcquired) {
+        throw error;
+      }
+
+      // Never synchronize without cross-tab coordination.
+      return createSkippedSyncResult();
+    })
+    .finally(() => {
+      if (activeSync === sync) {
+        activeSync = null;
+      }
+    });
 
   activeSync = sync;
 

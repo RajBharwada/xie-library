@@ -26,6 +26,7 @@ function createResponse(data: unknown, status = 200): Response {
 describe('Kiosk frontend API', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('sends the barcode to the kiosk scan endpoint', async () => {
@@ -70,12 +71,12 @@ describe('Kiosk frontend API', () => {
     const result = await scanLibraryId(scanRequest);
 
     expect(result).toMatchObject({
-  outcome: 'WELCOME',
-  attendanceAction: 'ENTRY',
-  person: {
-    firstName: 'Aarav',
-  },
-});
+      outcome: 'WELCOME',
+      attendanceAction: 'ENTRY',
+      person: {
+        firstName: 'Aarav',
+      },
+    });
   });
 
   it('accepts a successful GOODBYE response', async () => {
@@ -94,9 +95,9 @@ describe('Kiosk frontend API', () => {
     const result = await scanLibraryId(scanRequest);
 
     expect(result).toMatchObject({
-  outcome: 'GOODBYE',
-  attendanceAction: 'EXIT',
-});
+      outcome: 'GOODBYE',
+      attendanceAction: 'EXIT',
+    });
   });
 
   it('accepts an INVALID_ID response', async () => {
@@ -180,5 +181,33 @@ describe('Kiosk frontend API', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')));
 
     await expect(scanLibraryId(scanRequest)).rejects.toThrow('Network unavailable');
+  });
+
+  it('aborts a request when the API timeout is reached', async () => {
+    vi.useFakeTimers();
+
+    const fetchMock = vi.fn((_url: string, options?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        options?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('Aborted', 'AbortError')),
+          { once: true },
+        );
+      });
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const requestPromise = scanLibraryId(scanRequest);
+    const rejectionAssertion = expect(requestPromise).rejects.toThrow(
+      'Kiosk API request timed out.',
+    );
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    await rejectionAssertion;
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 });

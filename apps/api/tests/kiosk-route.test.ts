@@ -17,11 +17,11 @@ describe('Kiosk scan endpoint', () => {
   let app: FastifyInstance;
   let scan: ReturnType<typeof vi.fn>;
 
-const kioskContext: KioskAuthContext = {
-  kind: 'kiosk',
-  deviceId: 'test-kiosk',
-  deviceName: 'Synthetic Kiosk',
-};
+  const kioskContext: KioskAuthContext = {
+    kind: 'kiosk',
+    deviceId: 'test-kiosk',
+    deviceName: 'Synthetic Kiosk',
+  };
 
   const welcomeResponse: KioskScanResponse = {
     outcome: 'WELCOME',
@@ -43,55 +43,55 @@ const kioskContext: KioskAuthContext = {
     scannedAt: '2026-12-10T16:00:00.000Z',
   };
 
-const validScanRequest: KioskScanRequest = {
-  scanId: '550e8400-e29b-41d4-a716-446655440000',
-  barcode: 'STU001',
-  scannedAt: '2026-12-10T10:00:00.000Z',
-};
+  const validScanRequest: KioskScanRequest = {
+    scanId: '550e8400-e29b-41d4-a716-446655440000',
+    barcode: 'STU001',
+    scannedAt: '2026-12-10T10:00:00.000Z',
+  };
 
   beforeEach(async () => {
     scan = vi.fn();
 
-const service: KioskScanService = {
-  scan: (context, request) => scan(context, request),
-};
-
-app = Fastify({ logger: false });
-
-registerErrorHandler(app);
-await registerSecurity(app);
-await registerAuthentication(app);
-
-// Test-only authentication injection.
-// This must never be added to production application code.
-app.addHook('onRequest', async (request) => {
-  const identity = request.headers['x-test-identity'];
-
-  if (identity === 'anonymous') {
-    request.auth = { kind: 'anonymous' };
-  } else if (identity === 'staff') {
-    request.auth = {
-      kind: 'staff',
-      staff: {
-        id: '550e8400-e29b-41d4-a716-446655440000',
-        xieId: 'TEST001',
-        fullName: 'Synthetic Staff',
-        email: 'staff@example.com',
-        role: 'faculty',
-      },
-      sessionIdHash: 'a'.repeat(64),
+    const service: KioskScanService = {
+      scan: (context, request) => scan(context, request),
     };
-  } else {
-    request.auth = kioskContext;
-  }
-});
 
-await app.register(kioskRoutes, {
-  prefix: '/api',
-  service,
-});
+    app = Fastify({ logger: false });
 
-await app.ready();
+    registerErrorHandler(app);
+    await registerSecurity(app);
+    await registerAuthentication(app);
+
+    // Test-only authentication injection.
+    // This must never be added to production application code.
+    app.addHook('onRequest', async (request) => {
+      const identity = request.headers['x-test-identity'];
+
+      if (identity === 'anonymous') {
+        request.auth = { kind: 'anonymous' };
+      } else if (identity === 'staff') {
+        request.auth = {
+          kind: 'staff',
+          staff: {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            xieId: 'TEST001',
+            fullName: 'Synthetic Staff',
+            email: 'staff@example.com',
+            role: 'faculty',
+          },
+          sessionIdHash: 'a'.repeat(64),
+        };
+      } else {
+        request.auth = kioskContext;
+      }
+    });
+
+    await app.register(kioskRoutes, {
+      prefix: '/api',
+      service,
+    });
+
+    await app.ready();
   });
 
   afterEach(async () => {
@@ -130,9 +130,9 @@ await app.ready();
       method: 'POST',
       url: '/api/kiosk/scan',
       payload: {
-  ...validScanRequest,
-  barcode: '',
-},
+        ...validScanRequest,
+        barcode: '',
+      },
     });
 
     expect(response.statusCode).toBe(400);
@@ -145,9 +145,9 @@ await app.ready();
       method: 'POST',
       url: '/api/kiosk/scan',
       payload: {
-  scanId: validScanRequest.scanId,
-  scannedAt: validScanRequest.scannedAt,
-},
+        scanId: validScanRequest.scanId,
+        scannedAt: validScanRequest.scannedAt,
+      },
     });
 
     expect(response.statusCode).toBe(400);
@@ -161,16 +161,16 @@ await app.ready();
       method: 'POST',
       url: '/api/kiosk/scan',
       payload: {
-  ...validScanRequest,
-  barcode: '  STU001  ',
-},
+        ...validScanRequest,
+        barcode: '  STU001  ',
+      },
     });
 
     expect(response.statusCode).toBe(200);
     expect(scan).toHaveBeenCalledWith(kioskContext, {
-  ...validScanRequest,
-  barcode: 'STU001',
-});
+      ...validScanRequest,
+      barcode: 'STU001',
+    });
   });
 
   it('returns INVALID_ID when the barcode is unknown', async () => {
@@ -183,9 +183,9 @@ await app.ready();
       method: 'POST',
       url: '/api/kiosk/scan',
       payload: {
-  ...validScanRequest,
-  barcode: 'UNKNOWN',
-},
+        ...validScanRequest,
+        barcode: 'UNKNOWN',
+      },
     });
 
     expect(response.statusCode).toBe(200);
@@ -222,33 +222,33 @@ await app.ready();
     expect(response.body).not.toContain('Internal database connection details');
   });
 
-it('rejects anonymous requests before processing a scan', async () => {
-  const response = await app.inject({
-    method: 'POST',
-    url: '/api/kiosk/scan',
-    headers: {
-      'x-test-identity': 'anonymous',
-    },
-    payload: validScanRequest,
+  it('rejects anonymous requests before processing a scan', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/kiosk/scan',
+      headers: {
+        'x-test-identity': 'anonymous',
+      },
+      payload: validScanRequest,
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json().error.code).toBe('UNAUTHENTICATED');
+    expect(scan).not.toHaveBeenCalled();
   });
 
-  expect(response.statusCode).toBe(401);
-  expect(response.json().error.code).toBe('UNAUTHENTICATED');
-  expect(scan).not.toHaveBeenCalled();
-});
+  it('rejects staff requests from using the kiosk endpoint', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/kiosk/scan',
+      headers: {
+        'x-test-identity': 'staff',
+      },
+      payload: validScanRequest,
+    });
 
-it('rejects staff requests from using the kiosk endpoint', async () => {
-  const response = await app.inject({
-    method: 'POST',
-    url: '/api/kiosk/scan',
-    headers: {
-      'x-test-identity': 'staff',
-    },
-    payload: validScanRequest,
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error.code).toBe('FORBIDDEN');
+    expect(scan).not.toHaveBeenCalled();
   });
-
-  expect(response.statusCode).toBe(403);
-  expect(response.json().error.code).toBe('FORBIDDEN');
-  expect(scan).not.toHaveBeenCalled();
-});
 });

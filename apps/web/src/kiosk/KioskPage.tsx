@@ -2,7 +2,10 @@ import './KioskPage.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KioskScanResponse } from '@xie-library/shared';
 import { scanLibraryId } from './kioskApi';
-import { enqueueScan, getPendingScanCount } from './offline/scanQueue';
+import { enqueueScanRequest, getPendingScanCount } from './offline/scanQueue';
+import { syncPendingScans } from './offline/syncPendingScans';
+
+import type { KioskScanRequest } from '@xie-library/shared';
 
 type ScreenState =
   | { status: 'IDLE' }
@@ -94,38 +97,58 @@ export function KioskPage() {
     setScreen({ status: 'PROCESSING' });
     setBarcode('');
 
-    if (!navigator.onLine) {
-      try {
-        await enqueueScan(scannedBarcode);
-
-        try {
-          const count = await getPendingScanCount();
-          setPendingCount(count);
-        } catch {
-          setPendingCount(null);
-        }
-
-        setScreen({ status: 'OFFLINE_PENDING' });
-      } catch {
-        setScreen({ status: 'ERROR' });
-      }
-
-      scheduleReset();
-      return;
-    }
+    const scanRequest: KioskScanRequest = {
+      scanId: crypto.randomUUID(),
+      barcode: scannedBarcode,
+      scannedAt: new Date().toISOString(),
+    };
 
     try {
-      const response = await scanLibraryId({
-  scanId: crypto.randomUUID(),
-  barcode: scannedBarcode,
-  scannedAt: new Date().toISOString(),
-});
-      setScreen({ status: response.outcome, response });
-      scheduleReset();
+      // Always persist the scan before attempting network transmission.
+      await enqueueScanRequest(scanRequest);
+
+      try {
+        setPendingCount(await getPendingScanCount());
+      } catch {
+        setPendingCount(null);
+      }
+
+      if (!navigator.onLine) {
+        setScreen({ status: 'OFFLINE_PENDING' });
+        scheduleReset();
+        return;
+      }
+
+      const result = await syncPendingScans((scan) =>
+        scanLibraryId({
+          scanId: scan.id,
+          barcode: scan.barcode,
+          scannedAt: scan.scannedAt,
+        }),
+      );
+
+      const currentScanResponse = result.responses.find(
+        (item) => item.scanId === scanRequest.scanId,
+      );
+
+      try {
+        setPendingCount(await getPendingScanCount());
+      } catch {
+        setPendingCount(null);
+      }
+
+      if (currentScanResponse) {
+        const response = currentScanResponse.response as KioskScanResponse;
+
+        setScreen({ status: response.outcome, response });
+      } else {
+        setScreen({ status: 'OFFLINE_PENDING' });
+      }
     } catch {
       setScreen({ status: 'ERROR' });
-      scheduleReset();
     }
+
+    scheduleReset();
   }
 
   const isResult =
