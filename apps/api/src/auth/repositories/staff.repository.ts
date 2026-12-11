@@ -7,6 +7,7 @@ export interface StaffRecord {
   email: string;
   role: StaffRole;
   isActive: boolean;
+  personIsActive: boolean;
   totpSecretEncrypted: string | null;
   createdAt: Date;
 }

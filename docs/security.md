@@ -309,3 +309,10 @@ authenticated context.
 
 This foundation must not be treated as a production-ready
 authentication system.
+
+## Email OTP authentication
+
+See [Email OTP Authentication](security/email-otp.md)
+for the implemented OTP security policy, service
+lifecycle, HTTP route foundation, known limitations
+and production activation requirements.
