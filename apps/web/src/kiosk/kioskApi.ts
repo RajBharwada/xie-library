@@ -1,0 +1,90 @@
+import { KioskScanResponseSchema } from '@xie-library/shared';
+
+import type { KioskScanRequest, KioskScanResponse } from '@xie-library/shared';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+
+const API_REQUEST_TIMEOUT_MS = 10_000;
+
+export class KioskApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly retryAfterMs: number | null = null,
+  ) {
+    super(message);
+    this.name = 'KioskApiError';
+  }
+
+  get isAuthenticationFailure(): boolean {
+    return this.status === 401 || this.status === 403;
+  }
+
+  get isRateLimited(): boolean {
+    return this.status === 429;
+  }
+}
+
+function parseRetryAfter(value: string | null): number | null {
+  if (!value) {
+    return null;
+  }
+
+  const seconds = Number(value);
+
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return seconds * 1000;
+  }
+
+  const dateMs = Date.parse(value);
+
+  if (!Number.isFinite(dateMs)) {
+    return null;
+  }
+
+  return Math.max(0, dateMs - Date.now());
+}
+
+export async function scanLibraryId(scanRequest: KioskScanRequest): Promise<KioskScanResponse> {
+  const controller = new AbortController();
+
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, API_REQUEST_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/kiosk/scan`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(scanRequest),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new KioskApiError(
+        `Kiosk API request failed (${response.status}).`,
+        response.status,
+        parseRetryAfter(response.headers?.get?.('Retry-After') ?? null),
+      );
+    }
+
+    const responseData: unknown = await response.json();
+    const parsedResponse = KioskScanResponseSchema.safeParse(responseData);
+
+    if (!parsedResponse.success) {
+      throw new Error('The server returned an invalid kiosk response.');
+    }
+
+    return parsedResponse.data;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('Kiosk API request timed out.', { cause: error });
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}

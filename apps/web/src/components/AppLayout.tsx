@@ -1,11 +1,16 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { BookOpen, LayoutDashboard, Users, Settings, Menu } from 'lucide-react';
+import { BookOpen, LayoutDashboard, BarChart3, Users, Settings, Menu } from 'lucide-react';
 
 const navigationItems = [
   {
     title: 'Dashboard',
     path: '/dashboard',
     icon: LayoutDashboard,
+  },
+  {
+    title: 'Analytics',
+    path: '/analytics',
+    icon: BarChart3,
   },
   {
     title: 'People',

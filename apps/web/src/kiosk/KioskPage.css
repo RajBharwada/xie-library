@@ -1,0 +1,175 @@
+.kiosk-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 40px 24px 20px;
+  box-sizing: border-box;
+  background: #f3f6fb;
+  color: #172554;
+  font-family: Arial, sans-serif;
+}
+
+.kiosk-header {
+  text-align: center;
+}
+
+.kiosk-header h1 {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 800;
+}
+
+.kiosk-header p {
+  margin-top: 8px;
+  color: #64748b;
+}
+
+.kiosk-scan-panel {
+  width: min(100%, 560px);
+  padding: 48px 36px;
+  box-sizing: border-box;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 15px 40px rgba(15, 23, 42, 0.08);
+}
+
+.kiosk-icon {
+  margin-bottom: 20px;
+  color: #2563eb;
+  font-size: 4rem;
+}
+
+.kiosk-scan-panel h2 {
+  margin-bottom: 12px;
+  font-size: 1.7rem;
+}
+
+.kiosk-instruction {
+  margin-bottom: 32px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.kiosk-scan-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.kiosk-scan-panel label {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.kiosk-scan-panel input {
+  width: 100%;
+  padding: 16px;
+  box-sizing: border-box;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  outline: none;
+  font-size: 1rem;
+}
+
+.kiosk-scan-panel input:focus {
+  border-color: #2563eb;
+}
+
+.kiosk-scan-panel button {
+  padding: 16px;
+  border: none;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kiosk-scan-panel button:hover {
+  background: #1d4ed8;
+}
+
+.kiosk-status {
+  margin-top: 24px;
+  color: #475569;
+  font-weight: 600;
+}
+
+.kiosk-footer {
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+  .kiosk-page {
+    padding: 28px 16px 16px;
+  }
+
+  .kiosk-scan-panel {
+    padding: 32px 20px;
+  }
+
+  .kiosk-header h1 {
+    font-size: 1.8rem;
+  }
+}
+
+.kiosk-result-icon {
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 3.5rem;
+  font-weight: 800;
+}
+
+.kiosk-result-icon.success {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.kiosk-result-icon.failure {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.kiosk-result-icon.warning {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.kiosk-person-details {
+  margin: 24px 0;
+  padding: 16px;
+  background: #f1f5f9;
+  border-radius: 12px;
+}
+
+.kiosk-person-details h3 {
+  margin: 0 0 6px;
+  font-size: 1.4rem;
+}
+
+.kiosk-person-details p {
+  margin: 0;
+  color: #64748b;
+}
+
+.kiosk-scan-panel button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.kiosk-result-icon.offline {
+  background: #fef3c7;
+  color: #92400e;
+}
