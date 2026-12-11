@@ -63,3 +63,21 @@ backups or real student and faculty records.
 ## Access
 
 Private project for Xavier Institute of Engineering.
+
+## Database Infrastructure
+
+The project uses PostgreSQL 16 with separate administrative,
+migration, and application database identities.
+
+Database infrastructure is managed through Docker Compose.
+
+Migration commands:
+
+- `npm run db:migrate:build`
+- `npm run db:migrate:check`
+- `npm run db:migrate`
+
+For provisioning, migration policies, development database
+testing, security controls, and recovery procedures, see:
+
+[Database Infrastructure Runbook](docs/runbooks/database-infrastructure.md)

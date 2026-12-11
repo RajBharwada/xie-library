@@ -3,15 +3,14 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { runner } from 'node-pg-migrate';
 
+import { parseMigrationCommand } from './migration-command.js';
 import { MIGRATION_CONFIG, validateMigrationUrl } from './migration-config.js';
-
 import { verifyMigrationConnection } from './migration-preflight.js';
+import { verifyRollbackTarget } from './rollback-guard.js';
 
 const { Client } = pg;
 
 const migrationsDirectory = fileURLToPath(new URL('../migrations/', import.meta.url));
-
-const supportedCommands = new Set(['check', 'up']);
 
 const migrationLogger = {
   debug() {},
@@ -22,16 +21,16 @@ const migrationLogger = {
 };
 
 async function main() {
-  const command = process.argv[2];
+  let command;
 
-  if (process.argv.length !== 3 || !supportedCommands.has(command)) {
-    console.error('Usage: migrate.js <check|up>');
-    process.exitCode = 1;
-    return;
-  }
-
-  if (process.env.NODE_ENV !== 'development') {
-    console.error('Migration runner currently supports development only');
+  try {
+    command = parseMigrationCommand(
+      process.argv.slice(2),
+      process.env.NODE_ENV,
+      process.env.ALLOW_MIGRATION_ROLLBACK === 'true',
+    );
+  } catch {
+    console.error('Migration command rejected by policy');
     process.exitCode = 1;
     return;
   }
@@ -68,15 +67,24 @@ async function main() {
       return;
     }
 
+    if (command === 'down') {
+      stage = 'rollback target verification';
+
+      await verifyRollbackTarget(client);
+
+      console.log('Disposable rollback target verified');
+    }
+
     stage = 'migration execution';
 
-    const appliedMigrations = await runner({
+    const executedMigrations = await runner({
       dbClient: client,
       dir: migrationsDirectory,
       schema: MIGRATION_CONFIG.applicationSchema,
       migrationsSchema: MIGRATION_CONFIG.metadataSchema,
       migrationsTable: MIGRATION_CONFIG.metadataTable,
-      direction: 'up',
+      direction: command,
+      ...(command === 'down' ? { count: 1 } : {}),
       checkOrder: true,
       singleTransaction: true,
       noLock: false,
@@ -96,7 +104,11 @@ async function main() {
       logger: migrationLogger,
     });
 
-    console.log(`Migration execution completed: ${appliedMigrations.length} applied`);
+    if (command === 'down') {
+      console.log(`Migration rollback completed: ${executedMigrations.length} reverted`);
+    } else {
+      console.log(`Migration execution completed: ${executedMigrations.length} applied`);
+    }
   } catch {
     console.error(`Migration failed during ${stage}`);
     process.exitCode = 1;

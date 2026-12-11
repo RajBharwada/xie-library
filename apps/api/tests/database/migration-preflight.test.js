@@ -6,15 +6,20 @@ const validRole = {
   database_name: 'xie_library',
   current_role: 'library_migrate',
   session_role: 'library_migrate',
+  role_oid: 16385,
   is_superuser: false,
   can_create_database: false,
   can_create_role: false,
   can_replicate: false,
   can_bypass_rls: false,
   can_login: true,
+  inherits_privileges: false,
   has_role_memberships: false,
   can_create_schema: false,
+  can_create_temp: false,
   owns_database: false,
+  owns_any_database: false,
+  owns_tablespace: false,
   application_schema_ready: true,
   metadata_schema_ready: true,
 };
@@ -97,9 +102,13 @@ describe('Migration database preflight', () => {
     'can_create_role',
     'can_replicate',
     'can_bypass_rls',
+    'inherits_privileges',
     'has_role_memberships',
     'can_create_schema',
+    'can_create_temp',
     'owns_database',
+    'owns_any_database',
+    'owns_tablespace',
   ])('rejects excessive privilege %s', async (field) => {
     await expect(
       verifyMigrationConnection(
@@ -147,4 +156,40 @@ describe('Migration database preflight', () => {
 
     await expect(verifyMigrationConnection(client)).rejects.toThrow('Synthetic database failure');
   });
+
+  it('rejects the PostgreSQL bootstrap identity', async () => {
+    await expect(
+      verifyMigrationConnection(
+        createClient({
+          role_oid: 10,
+        }),
+      ),
+    ).rejects.toThrow('Invalid migration role identity');
+  });
+
+  it.each([undefined, null, 0, -1, 1.5, '16385'])(
+    'rejects invalid role OID %s',
+    async (roleOid) => {
+      await expect(
+        verifyMigrationConnection(
+          createClient({
+            role_oid: roleOid,
+          }),
+        ),
+      ).rejects.toThrow('Invalid migration role identity');
+    },
+  );
+
+  it.each(['inherits_privileges', 'can_create_temp', 'owns_any_database', 'owns_tablespace'])(
+    'rejects missing privilege information for %s',
+    async (field) => {
+      await expect(
+        verifyMigrationConnection(
+          createClient({
+            [field]: undefined,
+          }),
+        ),
+      ).rejects.toThrow('Migration role has excessive privileges');
+    },
+  );
 });
