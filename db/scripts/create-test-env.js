@@ -15,6 +15,14 @@ const profiles = {
     project: 'xie-library-fresh-test',
     port: '18082',
   },
+  'legacy-test': {
+    project: 'xie-library-legacy-test',
+    port: '18083',
+  },
+  'partial-test': {
+    project: 'xie-library-partial-test',
+    port: '18084',
+  },
 };
 
 function secret() {
@@ -25,7 +33,10 @@ function main() {
   const profile = process.argv[2];
 
   if (process.argv.length !== 3 || !Object.hasOwn(profiles, profile)) {
-    throw new Error('Usage: node db/scripts/create-test-env.js ' + '<schema-test|fresh-test>');
+    throw new Error(
+      'Usage: node db/scripts/create-test-env.js ' +
+        '<schema-test|fresh-test|legacy-test|partial-test>',
+    );
   }
 
   const config = profiles[profile];

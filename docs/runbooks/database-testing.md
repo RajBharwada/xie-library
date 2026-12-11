@@ -354,3 +354,75 @@ The database foundation does not yet include:
 - Production backup scheduling and disaster recovery.
 
 These components will be implemented and verified in subsequent development phases.
+
+## Consolidated database verification
+
+The consolidated database runner executes the PostgreSQL
+functional and concurrency verification suites.
+
+It requires the isolated schema-test environment and refuses
+execution without explicit confirmation.
+
+For a first-time schema-test setup:
+
+    node db/scripts/create-test-env.js schema-test
+
+Do not regenerate or overwrite an existing schema-test
+environment file.
+
+Start the isolated database:
+
+    source db/scripts/schema-test-helpers.sh
+
+    dc_schema up -d --no-deps \
+      --wait --wait-timeout 120 postgres
+
+Execute the consolidated runner:
+
+    bash db/scripts/run-database-tests.sh --confirm-schema-test
+
+The runner verifies:
+
+- Docker project, database volume and network isolation.
+- PostgreSQL health.
+- Migration security preflight.
+- Application migration execution.
+- Migration idempotency.
+- Four SQL functional suites.
+- Four concurrency integration suites.
+- Application fixture cleanup.
+- Constraint and index validity.
+
+The current suites contain 143 SQL functional assertions and
+79 concurrency integration assertions.
+
+The concurrency suites exercise reference database transactions.
+They do not replace integration testing of production repositories.
+
+The runner expects four application migrations and four default
+settings. Update these expectations when the schema evolves.
+
+After successful local testing, preserve the test database:
+
+    dc_schema stop postgres
+
+## GitHub Actions database verification
+
+The PostgreSQL Functional and Concurrency Tests job uses a
+fresh GitHub-hosted Ubuntu runner.
+
+The workflow generates independent test credentials and starts
+an isolated PostgreSQL instance.
+
+It executes the same consolidated database runner used locally.
+
+No production database credentials are required.
+
+The CI cleanup step removes only the disposable test resources
+created within the GitHub-hosted job.
+
+Do not copy the CI volume deletion command into a local
+development or production maintenance procedure.
+
+Existing-volume upgrade verification is documented separately.
+It is not currently executed by the database CI job.
