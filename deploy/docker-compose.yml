@@ -41,6 +41,41 @@ services:
 
     stop_grace_period: 30s
 
+  migrations:
+    profiles:
+      - tools
+
+    build:
+      context: .
+      dockerfile: deploy/docker/migrations.Dockerfile
+
+    restart: 'no'
+
+    init: true
+
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:-}
+      TZ: UTC
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - database
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    read_only: true
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+
   api:
     build:
       context: .
