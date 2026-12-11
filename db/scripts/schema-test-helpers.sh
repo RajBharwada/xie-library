@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+
+XIE_SCHEMA_ROOT="$(
+  cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd
+)"
+
+dc_schema() {
+  if [[ ! -f "$XIE_SCHEMA_ROOT/.env.schema-test" ]]; then
+    echo "Schema-test environment file missing" >&2
+    return 1
+  fi
+
+  env \
+    -u POSTGRES_USER \
+    -u POSTGRES_DB \
+    -u POSTGRES_PASSWORD \
+    -u LIBRARY_MIGRATE_PASSWORD \
+    -u LIBRARY_APP_PASSWORD \
+    -u MIGRATE_DATABASE_URL \
+    -u DATABASE_URL \
+    -u POSTGRES_HOST \
+    -u POSTGRES_PORT \
+    -u COMPOSE_ENV_FILES \
+    -u COMPOSE_FILE \
+    -u COMPOSE_PROJECT_NAME \
+    -u NODE_ENV \
+    docker compose \
+      --project-directory "$XIE_SCHEMA_ROOT" \
+      --file "$XIE_SCHEMA_ROOT/deploy/docker-compose.yml" \
+      --env-file "$XIE_SCHEMA_ROOT/.env.schema-test" \
+      --project-name xie-library-schema-test \
+      "$@"
+}
+
+db_schema_bootstrap() {
+  dc_schema exec -T postgres sh -c '
+    PGPASSWORD="$POSTGRES_PASSWORD" \
+    psql -X -w -v ON_ERROR_STOP=1 \
+      -h 127.0.0.1 \
+      -U library_bootstrap \
+      -d "$POSTGRES_DB" "$@"
+  ' sh "$@"
+}
+
+db_schema_migrate() {
+  dc_schema exec -T postgres sh -c '
+    PGPASSWORD="$LIBRARY_MIGRATE_PASSWORD" \
+    psql -X -w -v ON_ERROR_STOP=1 \
+      -h 127.0.0.1 \
+      -U library_migrate \
+      -d "$POSTGRES_DB" "$@"
+  ' sh "$@"
+}
+
+db_schema_app() {
+  dc_schema exec -T postgres sh -c '
+    PGPASSWORD="$LIBRARY_APP_PASSWORD" \
+    psql -X -w -v ON_ERROR_STOP=1 \
+      -h 127.0.0.1 \
+      -U library_app \
+      -d "$POSTGRES_DB" "$@"
+  ' sh "$@"
+}
+
+echo "XIE application schema-test helpers loaded"
