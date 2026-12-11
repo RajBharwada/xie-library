@@ -1,0 +1,272 @@
+.manual-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.manual-temporary-notice {
+  padding: 13px 16px;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #d97706;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.manual-temporary-notice strong {
+  font-weight: 700;
+}
+
+.manual-dashboard-header h1 {
+  margin: 0;
+  color: #111827;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.manual-dashboard-header p {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.manual-entry-card,
+.manual-entry-list-card {
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 5%);
+}
+
+.manual-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.manual-heading-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.manual-section-heading h2,
+.manual-list-header h2 {
+  margin: 0;
+  color: #111827;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.manual-section-heading p,
+.manual-list-header p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.manual-entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.manual-entry-form label {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.manual-entry-input-group {
+  display: flex;
+  gap: 12px;
+}
+
+.manual-entry-input-group input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  color: #1f2937;
+  font-size: 14px;
+}
+
+.manual-entry-input-group input:focus {
+  outline: 2px solid #bfdbfe;
+  border-color: #2563eb;
+}
+
+.manual-entry-input-group button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 120px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 7px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.manual-entry-input-group button:hover {
+  background: #1d4ed8;
+}
+
+.manual-entry-error {
+  margin: 4px 0 0;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.manual-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.manual-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.manual-filter label {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.manual-filter select {
+  min-width: 125px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 13px;
+}
+
+.manual-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.manual-entry-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.manual-entry-table th {
+  padding: 13px 14px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.manual-entry-table td {
+  padding: 15px 14px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #334155;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.manual-entry-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.person-type-badge {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.student-badge {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.faculty-badge {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.entry-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #64748b;
+}
+
+.manual-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 190px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.manual-empty-state p {
+  margin: 12px 0 5px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.manual-empty-state span {
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .manual-dashboard {
+    gap: 18px;
+  }
+
+  .manual-entry-card,
+  .manual-entry-list-card {
+    padding: 17px;
+  }
+
+  .manual-entry-input-group {
+    flex-direction: column;
+  }
+
+  .manual-entry-input-group button {
+    min-height: 43px;
+  }
+
+  .manual-list-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .manual-filter {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
