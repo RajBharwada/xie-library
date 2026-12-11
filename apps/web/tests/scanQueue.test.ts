@@ -6,12 +6,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   enqueueScan,
+  enqueueScanRequest,
   getPendingScanCount,
   getPendingScans,
   recoverInterruptedScans,
   claimScan,
   completeScan,
   releaseScan,
+  rejectScan,
+  blockScanForAuthentication,
+  scheduleScanRetry,
+  getRejectedScans,
+  resumeAuthenticationBlockedScans,
 } from '../src/kiosk/offline/scanQueue.js';
 
 async function seedSyncingScan(syncStartedAt?: string): Promise<void> {
@@ -95,6 +101,39 @@ describe('Kiosk offline scan queue', () => {
 
   it('rejects an empty barcode', async () => {
     await expect(enqueueScan('   ')).rejects.toThrow('Barcode cannot be empty.');
+  });
+
+  it('preserves the original scan ID and timestamp when queuing a scan request', async () => {
+    const scanRequest = {
+      scanId: '550e8400-e29b-41d4-a716-446655440000',
+      barcode: 'STUDENT-003',
+      scannedAt: '2026-12-10T10:00:00.000Z',
+    };
+
+    const scan = await enqueueScanRequest(scanRequest);
+
+    expect(scan.id).toBe(scanRequest.scanId);
+    expect(scan.barcode).toBe(scanRequest.barcode);
+    expect(scan.scannedAt).toBe(scanRequest.scannedAt);
+    expect(scan.status).toBe('PENDING');
+    expect(scan.attempts).toBe(0);
+  });
+
+  it('rejects a duplicate scan request ID instead of overwriting the existing scan', async () => {
+    const scanRequest = {
+      scanId: '550e8400-e29b-41d4-a716-446655440001',
+      barcode: 'STUDENT-004',
+      scannedAt: '2026-12-10T11:00:00.000Z',
+    };
+
+    await enqueueScanRequest(scanRequest);
+
+    await expect(enqueueScanRequest(scanRequest)).rejects.toBeDefined();
+
+    const pendingScans = await getPendingScans();
+
+    expect(pendingScans).toHaveLength(1);
+    expect(pendingScans[0].id).toBe(scanRequest.scanId);
   });
 
   it('returns pending scans', async () => {
@@ -242,4 +281,90 @@ describe('Kiosk offline scan queue', () => {
 
     expect(await completeScan(scan.id, newClaim!.claimToken!)).toBe(true);
   });
+
+  it('retains a rejected scan for operator review', async () => {
+    const scan = await enqueueScan('STUDENT-REJECTED');
+    const claimed = await claimScan(scan.id);
+
+    expect(
+      await rejectScan(scan.id, claimed!.claimToken!, 'Invalid attendance state'),
+    ).toBe(true);
+
+    const rejected = await getRejectedScans();
+
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].id).toBe(scan.id);
+    expect(rejected[0].status).toBe('REJECTED');
+    expect(rejected[0].lastError).toBe('Invalid attendance state');
+    expect(await getPendingScanCount()).toBe(0);
+  });
+
+  it('blocks a scan after an authentication failure', async () => {
+    const scan = await enqueueScan('STUDENT-AUTH-BLOCKED');
+    const claimed = await claimScan(scan.id);
+
+    expect(
+      await blockScanForAuthentication(
+        scan.id,
+        claimed!.claimToken!,
+        'Authentication expired',
+      ),
+    ).toBe(true);
+
+    expect(await getPendingScanCount()).toBe(0);
+  });
+
+  it('resumes authentication-blocked scans after authentication is restored', async () => {
+    const scan = await enqueueScan('STUDENT-AUTH-RESUME');
+    const claimed = await claimScan(scan.id);
+
+    await blockScanForAuthentication(
+      scan.id,
+      claimed!.claimToken!,
+      'Authentication expired',
+    );
+
+    expect(await resumeAuthenticationBlockedScans()).toBe(1);
+    expect(await getPendingScanCount()).toBe(1);
+  });
+
+  it('schedules a retry without changing the original scan identity', async () => {
+    const scan = await enqueueScan('STUDENT-RETRY');
+    const claimed = await claimScan(scan.id);
+    const retryAt = '2026-12-11T12:30:00.000Z';
+
+    expect(
+      await scheduleScanRetry(
+        scan.id,
+        claimed!.claimToken!,
+        retryAt,
+        'Temporary server failure',
+      ),
+    ).toBe(true);
+
+    const pending = await getPendingScans();
+
+    expect(pending).toHaveLength(1);
+    expect(pending[0].id).toBe(scan.id);
+    expect(pending[0].barcode).toBe(scan.barcode);
+    expect(pending[0].scannedAt).toBe(scan.scannedAt);
+    expect(pending[0].nextAttemptAt).toBe(retryAt);
+    expect(pending[0].lastError).toBe('Temporary server failure');
+    expect(pending[0].attempts).toBe(1);
+  });
+
+  it('rejects an invalid retry date', async () => {
+    const scan = await enqueueScan('STUDENT-INVALID-RETRY');
+    const claimed = await claimScan(scan.id);
+
+    await expect(
+      scheduleScanRetry(
+        scan.id,
+        claimed!.claimToken!,
+        'not-a-date',
+        'Temporary failure',
+      ),
+    ).rejects.toThrow('Retry time must be a valid date.');
+  });
+
 });

@@ -15,18 +15,52 @@ describe('Kiosk API contracts', () => {
     expect(KioskModeSchema.safeParse('ENTRY').success).toBe(false);
   });
 
-  it('accepts a valid barcode request', () => {
+    it('accepts a valid scan request', () => {
     expect(
       KioskScanRequestSchema.safeParse({
+        scanId: '550e8400-e29b-41d4-a716-446655440000',
         barcode: 'STUDENT-001',
+        scannedAt: '2026-12-10T10:00:00.000Z',
       }).success,
     ).toBe(true);
   });
 
-  it('rejects an empty barcode request', () => {
+  it('rejects an invalid scan ID', () => {
     expect(
       KioskScanRequestSchema.safeParse({
+        scanId: 'not-a-uuid',
+        barcode: 'STUDENT-001',
+        scannedAt: '2026-12-10T10:00:00.000Z',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejects an empty barcode', () => {
+    expect(
+      KioskScanRequestSchema.safeParse({
+        scanId: '550e8400-e29b-41d4-a716-446655440000',
         barcode: '   ',
+        scannedAt: '2026-12-10T10:00:00.000Z',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejects a timestamp with a non-UTC offset', () => {
+    expect(
+      KioskScanRequestSchema.safeParse({
+        scanId: '550e8400-e29b-41d4-a716-446655440000',
+        barcode: 'STUDENT-001',
+        scannedAt: '2026-12-10T15:30:00+05:30',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejects a timestamp without a timezone', () => {
+    expect(
+      KioskScanRequestSchema.safeParse({
+        scanId: '550e8400-e29b-41d4-a716-446655440000',
+        barcode: 'STUDENT-001',
+        scannedAt: '2026-12-10T10:00:00',
       }).success,
     ).toBe(false);
   });
@@ -81,4 +115,15 @@ describe('Kiosk API contracts', () => {
 
     expect(result.success).toBe(false);
   });
+
+it('rejects extra fields such as deviceId in a scan request', () => {
+  expect(
+    KioskScanRequestSchema.safeParse({
+      scanId: '550e8400-e29b-41d4-a716-446655440000',
+      barcode: 'STUDENT-001',
+      scannedAt: '2026-12-10T10:00:00.000Z',
+      deviceId: 'KIOSK-001',
+    }).success,
+  ).toBe(false);
+});
 });

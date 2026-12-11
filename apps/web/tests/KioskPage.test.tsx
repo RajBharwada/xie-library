@@ -120,7 +120,13 @@ describe('KioskPage', () => {
 
     expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
 
-    expect(mockScanLibraryId).toHaveBeenCalledWith('STUDENT-001');
+    expect(mockScanLibraryId).toHaveBeenCalledWith(
+  expect.objectContaining({
+    scanId: expect.any(String),
+    barcode: 'STUDENT-001',
+    scannedAt: expect.any(String),
+  }),
+);
   });
 
   it('displays the student first name and department', async () => {

@@ -115,7 +115,11 @@ export function KioskPage() {
     }
 
     try {
-      const response = await scanLibraryId(scannedBarcode);
+      const response = await scanLibraryId({
+  scanId: crypto.randomUUID(),
+  barcode: scannedBarcode,
+  scannedAt: new Date().toISOString(),
+});
       setScreen({ status: response.outcome, response });
       scheduleReset();
     } catch {

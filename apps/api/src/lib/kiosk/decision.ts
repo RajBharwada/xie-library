@@ -1,9 +1,21 @@
+
 export type KioskMode = 'ENTRY_ONLY' | 'ENTRY_EXIT';
 
 export type KioskScanOutcome =
-  'WELCOME' | 'GOODBYE' | 'INVALID_ID' | 'INACTIVE_ID' | 'ALREADY_LOGGED';
+  | 'WELCOME'
+  | 'GOODBYE'
+  | 'INVALID_ID'
+  | 'INACTIVE_ID'
+  | 'ALREADY_LOGGED';
 
 export type AttendanceAction = 'ENTRY' | 'EXIT';
+
+export interface KioskSettings {
+  scanMode: 'entry_only' | 'entry_exit';
+  duplicateWindowEntryOnlySeconds: number;
+  duplicateWindowEntryExitSeconds: number;
+  closeTime: string;
+}
 
 export interface KioskPerson {
   firstName: string;
@@ -13,10 +25,9 @@ export interface KioskPerson {
 
 export interface KioskScanDecisionInput {
   person: KioskPerson | null;
-  mode: KioskMode;
+  settings: KioskSettings;
   hasOpenVisit: boolean;
   lastSuccessfulScanAtMs: number | null;
-  lastSuccessfulScanAction: AttendanceAction | null;
   nowMs: number;
 }
 
@@ -29,12 +40,16 @@ export interface KioskScanDecision {
   };
 }
 
-const ENTRY_ONLY_DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
-const ENTRY_EXIT_DUPLICATE_WINDOW_MS = 60 * 1000;
-
-export function decideKioskScan(input: KioskScanDecisionInput): KioskScanDecision {
-  const { person, mode, hasOpenVisit, lastSuccessfulScanAtMs, lastSuccessfulScanAction, nowMs } =
-    input;
+export function decideKioskScan(
+  input: KioskScanDecisionInput,
+): KioskScanDecision {
+  const {
+    person,
+    settings,
+    hasOpenVisit,
+    lastSuccessfulScanAtMs,
+    nowMs,
+  } = input;
 
   if (person === null) {
     return { outcome: 'INVALID_ID' };
@@ -52,15 +67,26 @@ export function decideKioskScan(input: KioskScanDecisionInput): KioskScanDecisio
     };
   }
 
-  const action: AttendanceAction = mode === 'ENTRY_ONLY' || !hasOpenVisit ? 'ENTRY' : 'EXIT';
+  const action: AttendanceAction =
+    settings.scanMode === 'entry_only' || !hasOpenVisit
+      ? 'ENTRY'
+      : 'EXIT';
 
-  const duplicateWindowMs =
-    mode === 'ENTRY_ONLY' ? ENTRY_ONLY_DUPLICATE_WINDOW_MS : ENTRY_EXIT_DUPLICATE_WINDOW_MS;
+  const duplicateWindowSeconds =
+    settings.scanMode === 'entry_only'
+      ? settings.duplicateWindowEntryOnlySeconds
+      : settings.duplicateWindowEntryExitSeconds;
 
-  const elapsedMs = lastSuccessfulScanAtMs === null ? null : nowMs - lastSuccessfulScanAtMs;
+  const duplicateWindowMs = duplicateWindowSeconds * 1000;
 
+  const elapsedMs =
+    lastSuccessfulScanAtMs === null
+      ? null
+      : nowMs - lastSuccessfulScanAtMs;
+
+  // Apply duplicate protection regardless of the previous attendance action.
+  // Only successful attendance-changing events should update this timestamp.
   if (
-    lastSuccessfulScanAction === action &&
     elapsedMs !== null &&
     elapsedMs >= 0 &&
     elapsedMs < duplicateWindowMs

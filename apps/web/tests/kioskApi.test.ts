@@ -4,6 +4,12 @@ import { scanLibraryId } from '../src/kiosk/kioskApi.js';
 
 const scannedAt = '2026-12-10T10:00:00.000Z';
 
+const scanRequest = {
+  scanId: '550e8400-e29b-41d4-a716-446655440000',
+  barcode: 'STUDENT-001',
+  scannedAt,
+};
+
 const person = {
   firstName: 'Aarav',
   department: 'Computer Engineering',
@@ -34,7 +40,7 @@ describe('Kiosk frontend API', () => {
 
     vi.stubGlobal('fetch', fetchMock);
 
-    await scanLibraryId('STUDENT-001');
+    await scanLibraryId(scanRequest);
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/kiosk/scan',
@@ -43,7 +49,7 @@ describe('Kiosk frontend API', () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ barcode: 'STUDENT-001' }),
+        body: JSON.stringify(scanRequest),
       }),
     );
   });
@@ -61,11 +67,15 @@ describe('Kiosk frontend API', () => {
       ),
     );
 
-    const result = await scanLibraryId('STUDENT-001');
+    const result = await scanLibraryId(scanRequest);
 
-    expect(result.outcome).toBe('WELCOME');
-    expect(result.attendanceAction).toBe('ENTRY');
-    expect(result.person.firstName).toBe('Aarav');
+    expect(result).toMatchObject({
+  outcome: 'WELCOME',
+  attendanceAction: 'ENTRY',
+  person: {
+    firstName: 'Aarav',
+  },
+});
   });
 
   it('accepts a successful GOODBYE response', async () => {
@@ -81,10 +91,12 @@ describe('Kiosk frontend API', () => {
       ),
     );
 
-    const result = await scanLibraryId('STUDENT-001');
+    const result = await scanLibraryId(scanRequest);
 
-    expect(result.outcome).toBe('GOODBYE');
-    expect(result.attendanceAction).toBe('EXIT');
+    expect(result).toMatchObject({
+  outcome: 'GOODBYE',
+  attendanceAction: 'EXIT',
+});
   });
 
   it('accepts an INVALID_ID response', async () => {
@@ -98,7 +110,7 @@ describe('Kiosk frontend API', () => {
       ),
     );
 
-    const result = await scanLibraryId('UNKNOWN-001');
+    const result = await scanLibraryId({ ...scanRequest, barcode: 'UNKNOWN-001' });
 
     expect(result.outcome).toBe('INVALID_ID');
   });
@@ -115,7 +127,7 @@ describe('Kiosk frontend API', () => {
       ),
     );
 
-    const result = await scanLibraryId('STUDENT-001');
+    const result = await scanLibraryId(scanRequest);
 
     expect(result.outcome).toBe('INACTIVE_ID');
   });
@@ -132,7 +144,7 @@ describe('Kiosk frontend API', () => {
       ),
     );
 
-    const result = await scanLibraryId('STUDENT-001');
+    const result = await scanLibraryId(scanRequest);
 
     expect(result.outcome).toBe('ALREADY_LOGGED');
   });
@@ -143,7 +155,7 @@ describe('Kiosk frontend API', () => {
       vi.fn().mockResolvedValue(createResponse({ message: 'Internal Server Error' }, 500)),
     );
 
-    await expect(scanLibraryId('STUDENT-001')).rejects.toThrow('Kiosk API request failed (500).');
+    await expect(scanLibraryId(scanRequest)).rejects.toThrow('Kiosk API request failed (500).');
   });
 
   it('rejects an invalid server response structure', async () => {
@@ -159,7 +171,7 @@ describe('Kiosk frontend API', () => {
       ),
     );
 
-    await expect(scanLibraryId('STUDENT-001')).rejects.toThrow(
+    await expect(scanLibraryId(scanRequest)).rejects.toThrow(
       'The server returned an invalid kiosk response.',
     );
   });
@@ -167,6 +179,6 @@ describe('Kiosk frontend API', () => {
   it('propagates network errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')));
 
-    await expect(scanLibraryId('STUDENT-001')).rejects.toThrow('Network unavailable');
+    await expect(scanLibraryId(scanRequest)).rejects.toThrow('Network unavailable');
   });
 });

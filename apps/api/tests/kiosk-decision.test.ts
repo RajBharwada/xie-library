@@ -1,6 +1,10 @@
+
 import { describe, expect, it } from 'vitest';
 
-import { decideKioskScan, type KioskScanDecisionInput } from '../src/lib/kiosk/decision.js';
+import {
+  decideKioskScan,
+  type KioskScanDecisionInput,
+} from '../src/lib/kiosk/decision.js';
 
 const person = {
   firstName: 'Aarav',
@@ -8,23 +12,26 @@ const person = {
   isActive: true,
 };
 
+const settings = {
+  scanMode: 'entry_only' as const,
+  duplicateWindowEntryOnlySeconds: 600,
+  duplicateWindowEntryExitSeconds: 60,
+  closeTime: '16:30',
+};
+
 const baseInput: KioskScanDecisionInput = {
   person,
-  mode: 'ENTRY_ONLY',
+  settings,
   hasOpenVisit: false,
   lastSuccessfulScanAtMs: null,
-  lastSuccessfulScanAction: null,
   nowMs: 100_000,
 };
 
 describe('Kiosk scan decision engine', () => {
   it('rejects an unknown barcode', () => {
-    const result = decideKioskScan({
-      ...baseInput,
-      person: null,
-    });
-
-    expect(result.outcome).toBe('INVALID_ID');
+    expect(
+      decideKioskScan({ ...baseInput, person: null }).outcome,
+    ).toBe('INVALID_ID');
   });
 
   it('rejects an inactive person', () => {
@@ -42,18 +49,13 @@ describe('Kiosk scan decision engine', () => {
     expect(result).toMatchObject({
       outcome: 'WELCOME',
       attendanceAction: 'ENTRY',
-      person: {
-        firstName: 'Aarav',
-        department: 'Computer Engineering',
-      },
     });
   });
 
   it('welcomes a person entering in entry-exit mode', () => {
     const result = decideKioskScan({
       ...baseInput,
-      mode: 'ENTRY_EXIT',
-      hasOpenVisit: false,
+      settings: { ...settings, scanMode: 'entry_exit' },
     });
 
     expect(result.outcome).toBe('WELCOME');
@@ -63,7 +65,7 @@ describe('Kiosk scan decision engine', () => {
   it('says goodbye when a person exits in entry-exit mode', () => {
     const result = decideKioskScan({
       ...baseInput,
-      mode: 'ENTRY_EXIT',
+      settings: { ...settings, scanMode: 'entry_exit' },
       hasOpenVisit: true,
     });
 
@@ -71,58 +73,86 @@ describe('Kiosk scan decision engine', () => {
     expect(result.attendanceAction).toBe('EXIT');
   });
 
-  it('blocks duplicate entry-only scans within 10 minutes', () => {
+  it('blocks entry-only scans within 600 seconds', () => {
     const result = decideKioskScan({
       ...baseInput,
       lastSuccessfulScanAtMs: 95_000,
-      lastSuccessfulScanAction: 'ENTRY',
     });
 
     expect(result.outcome).toBe('ALREADY_LOGGED');
   });
 
-  it('blocks duplicate entry-exit scans within 60 seconds', () => {
+  it('blocks entry-exit scans within 60 seconds', () => {
     const result = decideKioskScan({
       ...baseInput,
-      mode: 'ENTRY_EXIT',
+      settings: { ...settings, scanMode: 'entry_exit' },
       lastSuccessfulScanAtMs: 95_000,
-      lastSuccessfulScanAction: 'ENTRY',
     });
 
     expect(result.outcome).toBe('ALREADY_LOGGED');
   });
 
-  it('allows an exit shortly after an entry', () => {
+  it('blocks an EXIT shortly after a successful ENTRY', () => {
     const result = decideKioskScan({
       ...baseInput,
-      mode: 'ENTRY_EXIT',
+      settings: { ...settings, scanMode: 'entry_exit' },
       hasOpenVisit: true,
       lastSuccessfulScanAtMs: 95_000,
-      lastSuccessfulScanAction: 'ENTRY',
     });
 
-    expect(result.outcome).toBe('GOODBYE');
-    expect(result.attendanceAction).toBe('EXIT');
+    expect(result.outcome).toBe('ALREADY_LOGGED');
   });
 
-  it('allows an entry exactly at the 10-minute duplicate boundary', () => {
+  it('blocks an ENTRY shortly after a successful EXIT', () => {
+    const result = decideKioskScan({
+      ...baseInput,
+      settings: { ...settings, scanMode: 'entry_exit' },
+      hasOpenVisit: false,
+      lastSuccessfulScanAtMs: 95_000,
+    });
+
+    expect(result.outcome).toBe('ALREADY_LOGGED');
+  });
+
+  it('allows an entry exactly at the 600-second boundary', () => {
     const result = decideKioskScan({
       ...baseInput,
       nowMs: 700_000,
       lastSuccessfulScanAtMs: 100_000,
-      lastSuccessfulScanAction: 'ENTRY',
     });
 
     expect(result.outcome).toBe('WELCOME');
   });
 
-  it('allows an entry exactly at the 60-second duplicate boundary', () => {
+  it('allows an entry exactly at the 60-second boundary', () => {
     const result = decideKioskScan({
       ...baseInput,
-      mode: 'ENTRY_EXIT',
+      settings: { ...settings, scanMode: 'entry_exit' },
       nowMs: 160_000,
       lastSuccessfulScanAtMs: 100_000,
-      lastSuccessfulScanAction: 'ENTRY',
+    });
+
+    expect(result.outcome).toBe('WELCOME');
+  });
+
+  it('uses configured duplicate windows rather than hardcoded values', () => {
+    const result = decideKioskScan({
+      ...baseInput,
+      settings: {
+        ...settings,
+        duplicateWindowEntryOnlySeconds: 30,
+      },
+      nowMs: 60_000,
+      lastSuccessfulScanAtMs: 20_000,
+    });
+
+    expect(result.outcome).toBe('WELCOME');
+  });
+
+  it('does not treat a future successful-event timestamp as a duplicate', () => {
+    const result = decideKioskScan({
+      ...baseInput,
+      lastSuccessfulScanAtMs: 110_000,
     });
 
     expect(result.outcome).toBe('WELCOME');
