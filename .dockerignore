@@ -1,0 +1,48 @@
+# Git metadata
+.git
+.github
+
+# Dependencies
+**/node_modules
+
+# Generated output
+**/dist
+**/build
+**/coverage
+**/.vite
+
+# Environment variables and secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+
+# Database and private information
+**/pgdata
+**/backups
+**/private-data
+**/uploads
+**/exports
+**/*.xlsx
+**/*.xls
+**/*.csv
+**/*.sql.gz
+
+# Logs
+**/*.log
+**/logs
+
+# Editor configuration
+.vscode
+.idea
+
+# Temporary files
+**/tmp
+**/temp
+**/.cache
+
+# Operating system files
+**/.DS_Store
+**/Thumbs.db

@@ -13,6 +13,7 @@ export const HealthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
+
 // Kiosk configuration
 export const KioskModeSchema = z.enum(['ENTRY_ONLY', 'ENTRY_EXIT']);
 
@@ -85,3 +86,10 @@ export const KioskScanResponseSchema = z.discriminatedUnion('outcome', [
 ]);
 
 export type KioskScanResponse = z.infer<typeof KioskScanResponseSchema>;
+
+export { STAFF_ROLES, StaffRoleSchema, TOTP_REQUIRED_ROLES, requiresTotp } from './auth/roles.js';
+
+export type { StaffRole } from './auth/roles.js';
+
+export * from './auth/contracts.js';
+

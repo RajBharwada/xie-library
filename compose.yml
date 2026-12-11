@@ -1,0 +1,6 @@
+name: xie-library
+
+include:
+  - path: ./deploy/docker-compose.yml
+    project_directory: .
+    env_file: ./.env
