@@ -37,3 +37,5 @@ export * from './settings/contracts.js';
 export * from './kiosk/contracts.js';
 
 export * from './kiosk/device-contracts.js';
+
+export { compareUtcTimestamps } from './common/timestamp-comparison.js';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import * as shared from '../../src/index.js';
+import { compareUtcTimestamps } from '../../src/common/timestamp-comparison.js';
 
 describe('Public shared package exports', () => {
   const contextualSchemas = [
@@ -29,10 +30,15 @@ describe('Public shared package exports', () => {
     'getReportingDate',
     'tryGetReportingDate',
     'getDurationBucket',
+    'compareUtcTimestamps',
   ] as const;
 
   it.each(utilities)('exports public utility %s', (name) => {
     expect(typeof shared[name]).toBe('function');
+  });
+
+  it('exports the canonical timestamp comparator instance', () => {
+    expect(shared.compareUtcTimestamps).toBe(compareUtcTimestamps);
   });
 
   const internalHelpers = [
@@ -42,7 +48,6 @@ describe('Public shared package exports', () => {
     'validateDepartmentFilter',
     'validateDivisionFilters',
     'validateDurationMode',
-    'compareUtcTimestamps',
   ];
 
   it.each(internalHelpers)('does not expose internal helper %s', (name) => {

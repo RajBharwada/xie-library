@@ -690,3 +690,252 @@ foundation records. This section adds the shared-contract checkpoint
 without asserting that unrelated authentication work is complete.
 
 Passing shared contract tests does not establish production readiness.
+
+## PR #19 independent review security clarifications
+
+These supplementary requirements record the security and integrity
+boundaries associated with the independent shared contract review.
+
+Existing authentication, authorization, device ownership, privacy,
+idempotency, logging, and runtime verification requirements remain
+applicable.
+
+The following clarifications do not introduce new authentication
+mechanisms, modify database permissions, or establish production
+security acceptance.
+
+### REV19-SEC01: Canonical timestamp validation
+
+Untrusted UTC timestamp values must be validated using the canonical
+shared timestamp contract.
+
+Consumers requiring chronological comparison must use the existing
+precision-aware `compareUtcTimestamps` implementation exposed through
+the canonical shared package root.
+
+Do not introduce duplicate timestamp comparison implementations or
+depend on unsupported package deep imports.
+
+The comparator validates both operands and returns null when either
+operand is invalid.
+
+A successful timestamp validation establishes compliance with the
+timestamp representation contract only.
+
+It does not establish:
+
+- Timestamp authenticity.
+- Device clock accuracy.
+- Actual physical scan time.
+- Device authentication.
+- Authorization to submit a scan.
+- Database storage compatibility.
+
+The backend remains responsible for enforcing applicable authentication,
+authorization, and business rules independently of timestamp validation.
+
+### REV19-SEC02: Invalid persisted record handling
+
+Persisted queue records must be treated as potentially untrusted data.
+
+Validate persisted timestamps before chronological ordering, including
+when the queue contains only one record.
+
+Invalid comparison results must not be interpreted as equality or
+silently converted into a valid ordering result.
+
+Invalid persisted records must not be transmitted as valid scans.
+
+Apply the established queue recovery or quarantine policy while
+preserving the record's ownership and original payload where available.
+
+Do not silently delete, repair, reassign, or replay invalid records.
+
+Recovery and diagnostic behavior must preserve existing privacy and
+logging restrictions.
+
+Production acceptance requires verification that invalid records cannot
+bypass validation or device ownership boundaries.
+
+### REV19-SEC03: Chronological ordering integrity
+
+Accepted UTC timestamps may contain variable fractional precision.
+
+Raw timestamp string ordering and millisecond-only conversions must not
+be used where they would lose accepted chronological distinctions.
+
+Equivalent fractional timestamp representations compare equally.
+
+When deterministic processing order is required, equivalent instants
+must be resolved through an explicitly defined secondary ordering
+policy.
+
+The synthetic shared consumer regression suite demonstrates one
+deterministic secondary ordering mechanism.
+
+It does not establish the production queue's insertion-order semantics.
+
+Chronological ordering must not be used as a substitute for:
+
+- Device authentication.
+- Queue ownership validation.
+- Backend authorization.
+- Duplicate scan detection.
+- Idempotency enforcement.
+- Attendance state transition validation.
+
+The production tie-breaking and recovery policies require separate
+integration verification.
+
+### REV19-SEC04: Retry payload and idempotency preservation
+
+The original `scanId`, `barcode`, and `scannedAt` values must be
+preserved throughout queue persistence, ordering, synchronization,
+recovery, and retry operations.
+
+Timestamp comparison must not rewrite or normalize the original
+stored timestamp representation.
+
+Retries must not generate replacement scan identifiers.
+
+Equivalent chronological instants do not independently establish
+equivalent request payloads or identical idempotency operations.
+
+The existing device-scoped idempotency requirements remain applicable.
+
+The authenticated device identity and scan identifier establish the
+existing idempotency scope. Timestamp comparison does not replace
+request payload consistency checks.
+
+The backend must enforce the agreed request consistency and conflict
+handling policies.
+
+Database timestamp conversion must not silently alter the original
+retry payload or weaken idempotency guarantees.
+
+### REV19-SEC05: Device ownership and authentication separation
+
+Timestamp ordering must operate within the applicable device ownership
+boundary.
+
+Ordering, retry, recovery, and synchronization operations must not
+transfer queued scans between device identities.
+
+The backend must derive the authenticated device identity from trusted
+authentication context rather than client-supplied scan payload fields.
+
+Credential rotation for the same stable device identity must preserve
+the applicable queue ownership relationship.
+
+Provisioning a different device identity must not grant access to
+another device's pending scans.
+
+Revocation and replacement must preserve the established quarantine,
+ownership, and authorization requirements.
+
+Locally persisted device ownership information does not independently
+establish current server-side authentication.
+
+The public comparator does not grant access to queued records or
+establish device authorization.
+
+Production acceptance requires separate verification of credential
+rotation, device replacement, revocation, queue isolation, and retry
+authorization.
+
+### REV19-SEC06: Resource and precision boundaries
+
+The existing UTC timestamp contract and comparator remain unchanged
+apart from the comparator's public package exposure.
+
+Consumers must enforce appropriate input-size, collection-size, and
+resource boundaries at their respective trust boundaries.
+
+Support for variable fractional timestamp precision does not establish
+unlimited processing capacity.
+
+The comparator's ability to preserve accepted fractional precision
+does not establish equivalent precision in:
+
+- JavaScript Date conversions.
+- Database driver conversions.
+- PostgreSQL timestamp storage.
+- Database timestamp retrieval.
+- Runtime serialization and deserialization.
+
+The database runtime precision policy must be characterized and
+documented before production acceptance.
+
+Any unavoidable precision limitation must be evaluated against
+chronological ordering, attendance processing, request consistency,
+and idempotency requirements.
+
+Do not silently introduce a new shared timestamp precision restriction
+or database migration as part of this public export correction.
+
+Existing request limits, authentication controls, and resource
+protection requirements remain in force.
+
+### REV19-SEC07: Analytics integrity
+
+The existing analytics summary response structure remains unchanged.
+
+Backend aggregation must calculate average duration exclusively from
+eligible completed entry-exit visits.
+
+Entry-only, open, and automatically closed visits must be excluded.
+
+When no eligible completed visits exist, the average duration must be
+null, regardless of the total visit count.
+
+A valid numeric zero must remain distinguishable from an unavailable
+average duration.
+
+Hourly analytics buckets must represent Asia/Kolkata reporting hours.
+
+The existing people search minimum of two characters after trimming
+remains applicable.
+
+These requirements do not replace reporting authorization, historical
+visit snapshot semantics, privacy controls, pagination validation, or
+permitted response field projection.
+
+Shared response validation alone cannot establish the correctness of
+the underlying database population or aggregation.
+
+Backend integration tests must verify the eligible visit population,
+reporting filters, nullable duration semantics, and reporting timezone
+boundaries.
+
+### REV19-SEC08: Security verification and acceptance boundaries
+
+The public comparator export and synthetic shared regression tests
+establish shared package behavior only.
+
+They do not independently establish:
+
+- Production IndexedDB queue security.
+- Device credential lifecycle correctness.
+- Production queue ownership isolation.
+- Backend scan authentication and authorization.
+- Database timestamp round-trip precision.
+- Backend idempotency correctness.
+- Analytics aggregation correctness.
+- Production deployment readiness.
+
+Component-specific security and integration evidence remains required.
+
+Verification evidence must identify the tested commit, relevant
+configuration, test scope, results, and remaining limitations.
+
+Use synthetic test data and approved test environments.
+
+Do not expose device credentials, session tokens, authentication
+secrets, personal identifiers, or complete sensitive request payloads
+in verification logs.
+
+Existing independent review and protected-main quality gates remain
+mandatory.
+
+These supplementary records do not constitute formal PR approval,
+runtime security acceptance, or deployment authorization.

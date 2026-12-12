@@ -233,3 +233,77 @@ implicitly through shared contract modifications.
 - [Security Architecture](../../docs/security.md)
 - [Contribution Policy](../../CONTRIBUTING.md)
 - [Project README](../../README.md)
+
+## Precision-aware UTC timestamp comparison
+
+Use the canonical public comparator when chronological ordering must
+preserve variable fractional timestamp precision.
+
+```typescript
+import { compareUtcTimestamps } from '@xie-library/shared';
+
+const result = compareUtcTimestamps('2026-12-12T10:00:00.000001Z', '2026-12-12T10:00:00.000002Z');
+
+if (result === null) {
+  throw new TypeError('Invalid UTC timestamp');
+}
+
+// result is -1 because the first timestamp is earlier.
+```
+
+The comparator returns `-1`, `0`, `1`, or `null`.
+A `null` result indicates invalid input, not equality.
+
+Equivalent representations such as `.1Z` and `.100Z` compare equally.
+Sub-millisecond precision is preserved.
+
+When ordering persisted queue records:
+
+- Validate every timestamp before sorting.
+- Use chronological comparison instead of raw timestamp string ordering.
+- Explicitly handle invalid comparison results.
+- Apply a deterministic secondary ordering policy for equivalent instants.
+- Preserve the original scan payload and timestamp representation.
+- Enforce appropriate input-size and resource boundaries.
+
+Do not pass the comparator directly to `Array.sort` without handling
+its nullable result.
+
+Do not create a duplicate comparator or use unsupported deep imports.
+
+The public comparator does not define production queue insertion order,
+database storage precision, clock accuracy, or timestamp authenticity.
+
+Deterministic secondary ordering does not independently guarantee
+first-in-first-out insertion semantics.
+
+## PR #19 review integration responsibilities
+
+The existing analytics summary response structure remains unchanged.
+
+Backend aggregation must calculate average duration exclusively from
+eligible completed entry-exit visits. Entry-only, open, and automatically
+closed visits must be excluded.
+
+When no eligible completed visits exist, `averageDurationMinutes` must
+be `null`, regardless of the total visit count.
+
+Dashboard consumers must preserve that distinction rather than
+substituting zero.
+
+The dedicated duration analytics contract continues to expose completed
+visit counts and enforce the corresponding observable duration
+invariants.
+
+Hourly analytics buckets represent `Asia/Kolkata` local hours.
+
+People search retains the existing minimum of two characters after
+trimming.
+
+These responsibilities require runtime integration verification.
+The original shared-contract verification counts remain historical
+baseline evidence.
+
+See the [canonical API reference](../../docs/api/shared-contracts.md)
+for the complete contract requirements and independent review
+clarifications.

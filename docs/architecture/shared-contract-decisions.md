@@ -68,3 +68,119 @@ Historical Step 183 baseline: 128 public runtime exports, 110 validation schemas
 ## Change control
 
 Implemented choices without explicit stakeholder approval remain reviewable. Proposed policies are not approved decisions. Resolve open policies with the affected owners before runtime implementation, record approval and evidence, and update the canonical reference, security documentation and tests together. Do not change database migrations or teammate branches merely to satisfy this register. Independent review and protected-main quality gates remain mandatory.
+
+## PR #19 independent review decisions
+
+These decisions supplement the existing architectural decision and
+limitation records. Existing identifiers and historical verification
+evidence remain unchanged.
+
+### REV19-D01: Canonical timestamp comparison
+
+**Decision:** Retain the existing UTC timestamp schema and expose the
+existing precision-aware `compareUtcTimestamps` implementation through
+the canonical shared package root.
+
+**Rationale:** Accepted timestamps can contain variable fractional
+precision. Raw string ordering and millisecond-only conversions cannot
+correctly distinguish every accepted chronological representation.
+
+**Consequences:**
+
+- No timestamp schema change is introduced.
+- No duplicate comparison implementation is introduced.
+- Equivalent fractional representations compare equally.
+- Invalid operands produce a nullable comparison result.
+- Consumers must explicitly handle invalid comparison results.
+- Existing timestamp representations must remain unchanged during retries.
+
+**Verification:** Public export identity, existing timestamp comparison
+tests, attendance precision tests, and synthetic consumer ordering
+regression tests.
+
+**Remaining limitation:** Database storage precision and production
+consumer behavior require separate runtime verification.
+
+### REV19-D02: Deterministic kiosk queue ordering
+
+**Decision:** The kiosk queue must use chronological timestamp comparison
+through the canonical shared package.
+
+Equivalent instants require a deterministic secondary ordering policy.
+
+The synthetic regression suite demonstrates identifier-based secondary
+ordering. This example does not establish the production queue's
+insertion-order policy.
+
+**Rationale:** Chronological correctness and deterministic processing
+order are distinct requirements. Equivalent timestamps alone cannot
+establish first-in-first-out insertion semantics.
+
+**Consequences:**
+
+- Original scan identifiers, barcodes, and timestamps must be preserved.
+- Persisted timestamps must be validated before ordering.
+- Invalid records must not be silently treated as equivalent timestamps.
+- Production queue ordering and recovery behavior require kiosk-specific
+  integration tests.
+- A persistent insertion sequence may be considered if true FIFO
+  semantics are required.
+
+**Remaining limitation:** The final production tie-breaking mechanism
+must be coordinated with the kiosk owner during integration.
+
+### REV19-D03: Analytics summary duration responsibility
+
+**Decision:** Retain the existing analytics summary response structure
+without introducing a completed visit count.
+
+The backend aggregation layer is responsible for calculating average
+duration exclusively from eligible completed entry-exit visits.
+
+Entry-only, open, and automatically closed visits must be excluded.
+
+When no eligible completed visits exist, the average duration must be
+null, regardless of the total visit count.
+
+**Rationale:** The standalone summary schema cannot establish the
+eligibility of the underlying visit population from its response fields.
+
+Adding a completed visit count solely for this purpose would expand the
+public response structure without removing the backend's responsibility
+for correct aggregation.
+
+**Consequences:**
+
+- Existing summary request and response schemas remain unchanged.
+- The dedicated duration analytics contract retains its completed visit
+  counts and observable duration invariants.
+- Dashboard consumers must preserve nullable duration semantics.
+- Backend aggregation and integration tests must verify the eligible
+  visit population.
+
+**Remaining limitation:** Shared schema verification does not establish
+database aggregation correctness.
+
+### REV19-D04: Existing reporting and search semantics
+
+The reporting timezone remains `Asia/Kolkata`, including hourly
+analytics bucket calculations.
+
+People search retains its existing minimum query length of two
+characters after trimming.
+
+These clarifications preserve the existing contracts. Correct backend
+aggregation, search performance, and consumer behavior remain subject
+to runtime verification.
+
+### Review and implementation boundary
+
+The timestamp comparator export is a shared package implementation
+change. The analytics duration decision is an integration responsibility,
+not a summary schema modification.
+
+Synthetic consumer tests do not constitute production kiosk queue
+acceptance.
+
+These records do not constitute formal independent PR approval,
+production deployment approval, or completed runtime integration.

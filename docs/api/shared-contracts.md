@@ -65,11 +65,22 @@ Device identity consists of deviceId and deviceName. Names are trimmed, limited 
 
 ## Verification baseline
 
-The shared-contract baseline is 128 runtime exports, 110 public validation schemas (including 14 contextual exchange schemas), 4,501 shared tests and 5,027 repository tests across 55 files. These are recorded development results, not live runtime verification. Run `npm run build:shared`, `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test` when changing contracts.
+The historical pre-review shared-contract baseline is 128 runtime exports, 110 public validation schemas (including 14 contextual exchange schemas), 4,501 shared tests and 5,027 repository tests across 55 files. These are recorded development results, not live runtime verification. Run `npm run build:shared`, `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test` when changing contracts.
 
-## Public schema inventory
+## Public runtime export inventory
 
-The following inventory is extracted from the collected source declarations. Contextual exchange schemas validate request/response relationships and are not additional HTTP wrappers. Aliases are listed separately. Internal helper modules are excluded from the public inventory.
+The following inventory is extracted from the collected source declarations. Contextual exchange schemas validate request/response relationships and are not additional HTTP wrappers. Aliases are listed separately. Internal helpers that are not exported through the canonical package root are excluded from the public inventory.
+
+The corrected PR #19 package exposes 129 runtime exports:
+110 validation schemas, including 14 contextual exchange schemas,
+six public functions, and 13 other runtime values.
+
+The only additional runtime export is `compareUtcTimestamps`.
+All 128 historical runtime export names remain available.
+
+These counts were verified against the compiled shared package
+during the post-review compatibility audit. They do not replace
+the historical test execution counts.
 
 ### `common/identifiers.ts`
 
@@ -81,13 +92,24 @@ The following inventory is extracted from the collected source declarations. Con
 
 ### `common/dates.ts`
 
+- `REPORTING_TIMEZONE`
+- `getReportingDate`
+- `inclusiveCalendarDays`
+- `tryGetReportingDate`
 - `UtcTimestampSchema`
 - `CalendarDateSchema`
 - `ClockTimeSchema`
 - `DateRangeSchema`
 
+### `common/timestamp-comparison.ts`
+
+- `compareUtcTimestamps`
+
 ### `common/domain.ts`
 
+- `ATTENDANCE_MODES`
+- `ATTENDANCE_SOURCES`
+- `PERSON_TYPES`
 - `PersonTypeSchema`
 - `AttendanceModeSchema`
 - `AttendanceSourceSchema`
@@ -105,6 +127,8 @@ The following inventory is extracted from the collected source declarations. Con
 
 ### `common/pagination.ts`
 
+- `DEFAULT_PAGE_SIZE`
+- `MAX_PAGE_SIZE`
 - `CursorSchema`
 - `PageSizeSchema`
 - `PageSizeQuerySchema`
@@ -113,11 +137,16 @@ The following inventory is extracted from the collected source declarations. Con
 
 ### `common/filters.ts`
 
+- `MAX_REPORTING_RANGE_DAYS`
+- `ReportingFilterShape`
 - `AcademicYearQuerySchema`
 - `ReportingFiltersSchema`
 
 ### `auth/roles.ts`
 
+- `STAFF_ROLES`
+- `TOTP_REQUIRED_ROLES`
+- `requiresTotp`
 - `StaffRoleSchema`
 
 ### `auth/contracts.ts`
@@ -170,6 +199,8 @@ The following inventory is extracted from the collected source declarations. Con
 
 ### `analytics/contracts.ts`
 
+- `DURATION_BUCKETS`
+- `getDurationBucket`
 - `AnalyticsQuerySchema`
 - `AnalyticsSummaryResponseSchema`
 - `DailyAnalyticsRowSchema`
@@ -227,11 +258,13 @@ The following inventory is extracted from the collected source declarations. Con
 
 ### `index.ts`
 
+- `APP_NAME`
+- `APP_VERSION`
 - `HealthResponseSchema`
 
 ## Exact validation reference
 
-The following source snapshot is included for field-level definitions and refinements. Internal modules are included here only to explain validation behavior, not to advertise public exports. The live TypeScript source takes precedence over this snapshot.
+The following source snapshot is included for field-level definitions and refinements. The appendix includes both public and internal implementation modules. Public availability is determined by the canonical package entry point, not by inclusion in this appendix. The live TypeScript source takes precedence over this snapshot.
 
 ### Source: `common/identifiers.ts`
 
@@ -2092,6 +2125,8 @@ export * from './settings/contracts.js';
 export * from './kiosk/contracts.js';
 
 export * from './kiosk/device-contracts.js';
+
+export { compareUtcTimestamps } from './common/timestamp-comparison.js';
 ```
 
 ## Related documentation
@@ -2099,3 +2134,139 @@ export * from './kiosk/device-contracts.js';
 - [Security architecture](../security.md)
 - [Contribution policy](../../CONTRIBUTING.md)
 - [Project README](../../README.md)
+
+## PR #19 independent review clarifications
+
+The following clarifications record the agreed resolutions from the
+independent review of the shared API contracts. They supplement the
+original contract reference without changing existing request or
+response schemas.
+
+### Public timestamp comparison utility
+
+The precision-aware timestamp comparator is available through the
+canonical package root.
+
+```typescript
+import { compareUtcTimestamps } from '@xie-library/shared';
+```
+
+Its signature is:
+
+```typescript
+function compareUtcTimestamps(left: unknown, right: unknown): -1 | 0 | 1 | null;
+```
+
+The function validates both operands using the existing UTC timestamp
+contract and returns:
+
+- -1 when the left timestamp precedes the right timestamp.
+- 0 when both timestamps represent the same instant.
+- 1 when the left timestamp follows the right timestamp.
+- null when either operand is invalid.
+
+The public export references the existing canonical implementation.
+It does not introduce a second comparator or change timestamp validation.
+
+Variable fractional precision remains supported. Equivalent fractional
+representations compare equally, and sub-millisecond distinctions are
+preserved without conversion to JavaScript Date values.
+
+Consumers must use the canonical package root rather than unsupported
+deep imports or duplicate timestamp comparison implementations.
+
+### Chronological ordering and retry preservation
+
+Consumers that order accepted UTC timestamps must use chronological
+comparison rather than raw string ordering.
+
+Persisted timestamps must be validated before sorting, including when
+the collection contains only one record.
+
+Consumers must explicitly handle invalid comparison results. A null
+result must not be silently interpreted as equality.
+
+Equivalent instants require a deterministic secondary ordering mechanism
+when the application depends on consistent processing order.
+
+Deterministic secondary ordering does not independently establish
+first-in-first-out insertion semantics. The production kiosk queue
+ordering policy must be established and verified during kiosk integration.
+
+Queue ordering must preserve the original scanId, barcode, and
+scannedAt values. Timestamp normalization or identifier regeneration
+must not alter the original retry payload.
+
+The comparator does not establish database storage precision, clock
+accuracy, timestamp authenticity, or authorization.
+
+Consumers remain responsible for appropriate input-size and resource
+boundaries. Database timestamp precision compatibility requires separate
+runtime verification.
+
+### Analytics summary duration responsibility
+
+AnalyticsSummaryResponseSchema retains its existing response structure.
+The summary response does not expose a completed visit count.
+
+Consequently, the standalone summary schema cannot independently verify
+that the reported average duration was calculated exclusively from
+eligible completed visits.
+
+The backend aggregation layer must:
+
+- Include only eligible completed entry-exit visits in duration
+  calculations.
+- Exclude entry-only, open, and automatically closed visits.
+- Return null for averageDurationMinutes when no eligible completed
+  visits exist, even when totalVisits is greater than zero.
+- Verify these rules using backend aggregation and integration tests.
+
+The existing summary exchange rejects non-null average durations for an
+explicit entry-only reporting filter.
+
+The dedicated duration analytics contract continues to expose completed
+visit counts and enforce the corresponding observable duration
+invariants.
+
+Dashboard and reporting consumers must preserve nullable duration
+semantics. An unavailable average must not be silently converted to zero.
+
+### Hourly analytics reporting timezone
+
+Hourly analytics buckets represent local hours in the Asia/Kolkata
+reporting timezone, not UTC hours.
+
+The hour values range from 0 through 23.
+
+The backend must apply the reporting timezone consistently when
+aggregating visits into hourly buckets and determining reporting dates.
+
+For example, 2026-12-12T18:30:00Z belongs to hour 0 on the
+local reporting date 2026-12-13.
+
+The hourly response schema validates the observable bucket structure.
+Correct timezone conversion and aggregation remain backend
+responsibilities requiring integration verification.
+
+### People search minimum query length
+
+The existing people search contract intentionally requires a search
+query containing at least two characters after trimming.
+
+Consumers must respect this minimum and the existing maximum query
+length rather than introducing incompatible local validation rules.
+
+The two-character minimum is the current contract decision. Its
+operational performance and usability remain subject to runtime
+verification and stakeholder feedback.
+
+### Verification boundary
+
+These review clarifications do not establish that production kiosk
+queue ordering, database timestamp storage, or backend analytics
+aggregation has been implemented or verified.
+
+The original verification baseline remains historical evidence.
+Post-review verification results must be recorded separately after
+the correction regression checks are completed.
