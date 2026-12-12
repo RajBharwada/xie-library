@@ -9,6 +9,7 @@ import {
   enqueueScanRequest,
   getPendingScanCount,
   getPendingScans,
+  hasOlderSyncingScans,
   recoverInterruptedScans,
   claimScan,
   completeScan,
@@ -20,7 +21,10 @@ import {
   resumeAuthenticationBlockedScans,
 } from '../src/kiosk/offline/scanQueue.js';
 
-async function seedSyncingScan(syncStartedAt?: string): Promise<void> {
+async function seedSyncingScan(
+  syncStartedAt?: string,
+  scannedAt: string = new Date().toISOString(),
+): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const request = indexedDB.open('xie-library-kiosk', 1);
 
@@ -46,7 +50,7 @@ async function seedSyncingScan(syncStartedAt?: string): Promise<void> {
       transaction.objectStore('pending-scans').add({
         id: crypto.randomUUID(),
         barcode: 'STUDENT-SYNC',
-        scannedAt: new Date().toISOString(),
+        scannedAt,
         status: 'SYNCING',
         attempts: 1,
         ...(syncStartedAt ? { syncStartedAt } : {}),
@@ -201,6 +205,26 @@ describe('Kiosk offline scan queue', () => {
     expect(await getPendingScanCount()).toBe(1);
   });
 
+  it('preserves scan identity and timestamp when recovering an interrupted scan', async () => {
+    const scan = await enqueueScan('STUDENT-RECOVERY-IDENTITY');
+    const claimed = await claimScan(scan.id, 1000000);
+
+    expect(claimed).not.toBeNull();
+
+    expect(await recoverInterruptedScans(1000000 + 3 * 60 * 1000)).toBe(1);
+
+    const pending = await getPendingScans();
+
+    expect(pending).toHaveLength(1);
+    expect(pending[0].id).toBe(scan.id);
+    expect(pending[0].barcode).toBe(scan.barcode);
+    expect(pending[0].scannedAt).toBe(scan.scannedAt);
+    expect(pending[0].status).toBe('PENDING');
+    expect(pending[0].attempts).toBe(1);
+    expect(pending[0].claimToken).toBeUndefined();
+    expect(pending[0].syncStartedAt).toBeUndefined();
+  });
+
   it('does not recover a recently syncing scan', async () => {
     const nowMs = Date.now();
 
@@ -311,7 +335,9 @@ describe('Kiosk offline scan queue', () => {
     const scan = await enqueueScan('STUDENT-REJECTED');
     const claimed = await claimScan(scan.id);
 
-    expect(await rejectScan(scan.id, claimed!.claimToken!, 'Invalid attendance state')).toBe(true);
+    const sensitiveMessage = 'Invalid attendance state: password=secret-token-987654321';
+
+    expect(await rejectScan(scan.id, claimed!.claimToken!, sensitiveMessage)).toBe(true);
 
     const rejected = await getRejectedScans();
 
@@ -319,6 +345,8 @@ describe('Kiosk offline scan queue', () => {
     expect(rejected[0].id).toBe(scan.id);
     expect(rejected[0].status).toBe('REJECTED');
     expect(rejected[0].lastError).toBe('Scan request rejected.');
+    expect(rejected[0].lastError).not.toContain('secret-token');
+    expect(rejected[0].lastError!.length).toBeLessThanOrEqual(80);
     expect(await getPendingScanCount()).toBe(0);
   });
 
@@ -348,13 +376,37 @@ describe('Kiosk offline scan queue', () => {
     const scan = await enqueueScan('STUDENT-AUTH-BLOCKED');
     const claimed = await claimScan(scan.id);
 
-    expect(
-      await blockScanForAuthentication(scan.id, claimed!.claimToken!, 'Authentication expired'),
-    ).toBe(true);
+    const sensitiveMessage = 'Authentication expired: token=secret-token-123456789';
 
-    const blocked = await getRejectedScans();
-    expect(blocked).toHaveLength(0);
+    expect(await blockScanForAuthentication(scan.id, claimed!.claimToken!, sensitiveMessage)).toBe(
+      true,
+    );
 
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('xie-library-kiosk', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+    const storedScan = await new Promise<{
+      status: string;
+      lastError?: string;
+    }>((resolve, reject) => {
+      const transaction = database.transaction('pending-scans', 'readonly');
+      const request = transaction.objectStore('pending-scans').get(scan.id);
+
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+    database.close();
+
+    expect(storedScan.status).toBe('AUTH_BLOCKED');
+    expect(storedScan.lastError).toBe('Authentication required.');
+    expect(storedScan.lastError).not.toContain('secret-token');
+    expect(storedScan.lastError!.length).toBeLessThanOrEqual(80);
+
+    expect(await getRejectedScans()).toHaveLength(0);
     expect(await getPendingScanCount()).toBe(0);
   });
 
@@ -395,5 +447,31 @@ describe('Kiosk offline scan queue', () => {
     await expect(
       scheduleScanRetry(scan.id, claimed!.claimToken!, 'not-a-date', 'Temporary failure'),
     ).rejects.toThrow('Retry time must be a valid date.');
+  });
+
+  it('detects an older in-flight scan before a newer pending scan', async () => {
+    const nowMs = Date.now();
+
+    await seedSyncingScan(new Date(nowMs - 30_000).toISOString(), '2026-12-12T09:00:00.000Z');
+
+    await enqueueScanRequest({
+      scanId: '550e8400-e29b-41d4-a716-446655440010',
+      barcode: 'STUDENT-NEWER',
+      scannedAt: '2026-12-12T09:01:00.000Z',
+    });
+
+    expect(await hasOlderSyncingScans()).toBe(true);
+  });
+
+  it('does not block a pending scan when the in-flight scan is newer', async () => {
+    await seedSyncingScan(new Date().toISOString(), '2026-12-12T09:02:00.000Z');
+
+    await enqueueScanRequest({
+      scanId: '550e8400-e29b-41d4-a716-446655440011',
+      barcode: 'STUDENT-OLDER',
+      scannedAt: '2026-12-12T09:01:00.000Z',
+    });
+
+    expect(await hasOlderSyncingScans()).toBe(false);
   });
 });

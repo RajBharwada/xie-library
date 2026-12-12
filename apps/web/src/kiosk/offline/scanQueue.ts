@@ -146,6 +146,9 @@ export async function getPendingScans(): Promise<QueuedScan[]> {
       request.onsuccess = () => {
         const scans = request.result as QueuedScan[];
 
+        // Interim ordering: lexicographic comparison can differ from chronological
+        // order when ISO timestamps have variable fractional-second precision.
+        // Replace with the canonical shared comparator in a follow-up.
         pendingScans = scans
           .filter((scan) => scan.status === 'PENDING')
           .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));
@@ -158,6 +161,57 @@ export async function getPendingScans(): Promise<QueuedScan[]> {
         reject(transaction.error ?? new Error('Unable to read pending scans.'));
       transaction.onabort = () =>
         reject(transaction.error ?? new Error('Scan read transaction aborted.'));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export async function hasOlderSyncingScans(): Promise<boolean> {
+  const database = await openDatabase();
+
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, 'readonly');
+      const request = transaction.objectStore(STORE_NAME).getAll();
+
+      let hasOlderScan = false;
+
+      request.onsuccess = () => {
+        const scans = request.result as QueuedScan[];
+
+        // Interim ordering: both this sort and the in-flight comparison below use
+        // lexicographic timestamps, which are not precision-safe for variable
+        // fractional-second precision. Replace with the canonical shared comparator.
+        const pendingScans = scans
+          .filter((scan) => scan.status === 'PENDING')
+          .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));
+
+        if (pendingScans.length === 0) {
+          return;
+        }
+
+        const oldestPendingScan = pendingScans[0];
+
+        if (!oldestPendingScan) {
+          return;
+        }
+
+        hasOlderScan = scans.some(
+          (scan) =>
+            scan.status === 'SYNCING' &&
+            scan.scannedAt.localeCompare(oldestPendingScan.scannedAt) < 0,
+        );
+      };
+
+      request.onerror = () =>
+        reject(request.error ?? new Error('Unable to inspect in-flight scans.'));
+
+      transaction.oncomplete = () => resolve(hasOlderScan);
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('Unable to inspect in-flight scans.'));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error('In-flight scan inspection aborted.'));
     });
   } finally {
     database.close();
@@ -450,6 +504,8 @@ export async function getRejectedScans(): Promise<QueuedScan[]> {
       let rejectedScans: QueuedScan[] = [];
 
       request.onsuccess = () => {
+        // Interim display ordering; use the canonical shared comparator in the
+        // follow-up so rejected scans also have precision-safe chronological order.
         rejectedScans = (request.result as QueuedScan[])
           .filter((scan) => scan.status === 'REJECTED')
           .sort((a, b) => a.scannedAt.localeCompare(b.scannedAt));

@@ -30,19 +30,48 @@ function parseRetryAfter(value: string | null): number | null {
     return null;
   }
 
-  const seconds = Number(value);
+  let delayMs: number;
 
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return seconds * 1000;
+  const trimmedValue = value.trim();
+
+  // Retry-After delay-seconds must be a non-negative integer.
+  if (/^\d+$/.test(trimmedValue)) {
+    const seconds = Number(trimmedValue);
+
+    if (!Number.isSafeInteger(seconds)) {
+      return null;
+    }
+
+    delayMs = seconds * 1000;
+  } else {
+    // Retry-After must contain an HTTP date, not an arbitrary
+    // string that JavaScript happens to interpret as a date.
+    const isHttpDate =
+      /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \d{2}-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{2} \d{2}:\d{2}:\d{2} GMT|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [ \d]\d \d{2}:\d{2}:\d{2} \d{4})$/.test(
+        trimmedValue,
+      );
+
+    if (!isHttpDate) {
+      return null;
+    }
+
+    const dateMs = Date.parse(trimmedValue);
+
+    if (!Number.isFinite(dateMs)) {
+      return null;
+    }
+
+    delayMs = Math.max(0, dateMs - Date.now());
   }
 
-  const dateMs = Date.parse(value);
+  const maximumDateMs = 8.64e15;
+  const remainingDateRange = maximumDateMs - Date.now();
 
-  if (!Number.isFinite(dateMs)) {
+  if (!Number.isFinite(delayMs) || !Number.isSafeInteger(delayMs) || delayMs > remainingDateRange) {
     return null;
   }
 
-  return Math.max(0, dateMs - Date.now());
+  return delayMs;
 }
 
 export async function scanLibraryId(scanRequest: KioskScanRequest): Promise<KioskScanResponse> {

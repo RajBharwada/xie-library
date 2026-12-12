@@ -6,6 +6,7 @@ import {
   completeScan,
   getPendingScans,
   hasAuthenticationBlockedScans,
+  hasOlderSyncingScans,
   recoverInterruptedScans,
   rejectScan,
   scheduleScanRetry,
@@ -51,6 +52,7 @@ function isPermanentClientError(error: unknown): error is KioskApiError {
     error.status >= 400 &&
     error.status < 500 &&
     error.status !== 408 &&
+    error.status !== 425 &&
     error.status !== 429
   );
 }
@@ -67,6 +69,11 @@ async function runSync(submit: ScanSubmitter): Promise<SyncResult> {
   result.recovered = await recoverInterruptedScans();
 
   const pendingScans = await getPendingScans();
+
+  if (await hasOlderSyncingScans()) {
+    result.skipped = pendingScans.length;
+    return result;
+  }
 
   if (await hasAuthenticationBlockedScans()) {
     result.skipped = pendingScans.length;
@@ -136,6 +143,8 @@ async function runSync(submit: ScanSubmitter): Promise<SyncResult> {
       });
     } else {
       result.skipped += 1;
+      // Stop and reconcile the queue in a future synchronization pass.
+      break;
     }
   }
 

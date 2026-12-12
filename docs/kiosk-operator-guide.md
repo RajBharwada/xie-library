@@ -6,7 +6,7 @@ The kiosk is intended to record library attendance by scanning a student's or fa
 
 This guide describes the current kiosk interface and the intended attendance workflow.
 
-> **Development status:** The kiosk frontend, scan decision logic, offline queue, and synchronization worker have been implemented and tested independently. Database-backed attendance, production kiosk authentication, credential provisioning, production route registration, and authenticated production synchronization remain pending. Do not use this version to record official attendance.
+> **Development status:** The kiosk React component, API client, offline queue, and synchronization worker have been implemented and tested independently. However, the integrated `/kiosk` route is currently a placeholder. Database-backed attendance, production kiosk authentication, credential provisioning, production route registration, and authenticated production synchronization remain pending. Do not use this version to record official attendance.
 
 ## 2. Kiosk screen
 
@@ -40,6 +40,21 @@ Once the kiosk is connected to a working application and attendance service:
 5. Wait for the result displayed on the screen.
 6. If the screen displays WELCOME or GOODBYE, follow the configured attendance mode.
 7. If an error or warning appears, do not assume attendance was recorded. Follow the institution's manual attendance procedure until the issue is resolved.
+
+### Offline scanning and synchronization
+
+When the kiosk component is available:
+
+1. A submitted scan is saved to the browser's local IndexedDB queue before network transmission.
+2. If the browser is offline, the screen displays `OFFLINE — SCAN SAVED`.
+3. This message confirms local storage only. It does not confirm attendance.
+4. Restoring the internet connection does not automatically start synchronization.
+5. A subsequent scan while online can trigger the synchronization worker to process eligible pending scans.
+6. The in-flight guard attempts to prevent older scans from being overtaken, but currently relies on lexicographic timestamp comparison. Variable fractional-second precision can make this differ from chronological order; precision-safe ordering is pending canonical shared-comparator integration.
+7. Authentication failures block further synchronization until credentials are restored.
+8. Do not clear browser storage or delete the kiosk's local data while scans are pending.
+
+If a scan remains pending, contact the project administrator. Do not assume it has been recorded by the attendance service.
 
 ## 4. Attendance modes
 
@@ -126,3 +141,12 @@ For development or operational issues, report:
 - Whether the network connection was available.
 
 Do not include actual student or faculty barcode values in issue reports.
+
+For offline or synchronization issues, also report:
+
+- Whether the scan was displayed as locally saved.
+- Whether the browser was offline at the time.
+- Whether connectivity was subsequently restored.
+- Whether the pending scan count was displayed.
+
+Never include device tokens or authentication credentials in issue reports.

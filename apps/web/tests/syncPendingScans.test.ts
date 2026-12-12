@@ -12,6 +12,7 @@ const queueMocks = vi.hoisted(() => ({
   blockScanForAuthentication: vi.fn(),
   scheduleScanRetry: vi.fn(),
   hasAuthenticationBlockedScans: vi.fn(),
+  hasOlderSyncingScans: vi.fn(),
 }));
 
 const lockMocks = vi.hoisted(() => ({
@@ -28,6 +29,7 @@ vi.mock('../src/kiosk/offline/scanQueue', () => ({
   blockScanForAuthentication: queueMocks.blockScanForAuthentication,
   scheduleScanRetry: queueMocks.scheduleScanRetry,
   hasAuthenticationBlockedScans: queueMocks.hasAuthenticationBlockedScans,
+  hasOlderSyncingScans: queueMocks.hasOlderSyncingScans,
 }));
 
 import { calculateRetryDelayMs, syncPendingScans } from '../src/kiosk/offline/syncPendingScans';
@@ -75,6 +77,21 @@ describe('syncPendingScans', () => {
     queueMocks.blockScanForAuthentication.mockResolvedValue(true);
     queueMocks.scheduleScanRetry.mockResolvedValue(true);
     queueMocks.hasAuthenticationBlockedScans.mockResolvedValue(false);
+    queueMocks.hasOlderSyncingScans.mockResolvedValue(false);
+  });
+
+  it('does not submit newer scans while an older scan is still in flight', async () => {
+    queueMocks.getPendingScans.mockResolvedValue([pendingScan]);
+    queueMocks.hasOlderSyncingScans.mockResolvedValue(true);
+
+    const submit = vi.fn().mockResolvedValue(undefined);
+
+    const result = await syncPendingScans(submit);
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(queueMocks.claimScan).not.toHaveBeenCalled();
+    expect(result.processed).toBe(0);
+    expect(result.skipped).toBe(1);
   });
 
   it('acquires the exclusive cross-tab lock before synchronizing', async () => {
@@ -257,6 +274,48 @@ describe('syncPendingScans', () => {
     expect(result.skipped).toBe(2);
   });
 
+  it('does not claim or submit a scan before its retry time', async () => {
+    const futureRetryAt = new Date(Date.now() + 60_000).toISOString();
+
+    queueMocks.getPendingScans.mockResolvedValue([
+      {
+        ...pendingScan,
+        nextAttemptAt: futureRetryAt,
+      },
+    ]);
+
+    const submit = vi.fn();
+
+    const result = await syncPendingScans(submit);
+
+    expect(queueMocks.claimScan).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(result.processed).toBe(0);
+    expect(result.skipped).toBe(1);
+  });
+
+  it('allows a scan to be submitted after its retry time', async () => {
+    const pastRetryAt = new Date(Date.now() - 60_000).toISOString();
+
+    queueMocks.getPendingScans.mockResolvedValue([
+      {
+        ...pendingScan,
+        nextAttemptAt: pastRetryAt,
+      },
+    ]);
+    queueMocks.claimScan.mockResolvedValue(claimedScan);
+
+    const submit = vi.fn().mockResolvedValue({ outcome: 'WELCOME' });
+
+    const result = await syncPendingScans(submit);
+
+    expect(queueMocks.claimScan).toHaveBeenCalledWith('scan-1');
+    expect(submit).toHaveBeenCalledWith(claimedScan);
+    expect(queueMocks.completeScan).toHaveBeenCalledWith('scan-1', 'claim-token-1');
+    expect(result.processed).toBe(1);
+    expect(result.skipped).toBe(0);
+  });
+
   it('schedules a retry after a temporary failure and stops processing the remaining queue', async () => {
     const secondScan = {
       ...pendingScan,
@@ -295,8 +354,15 @@ describe('syncPendingScans', () => {
     });
   });
 
-  it('counts a scan as skipped if completion fails', async () => {
-    queueMocks.getPendingScans.mockResolvedValue([pendingScan]);
+  it('stops processing newer scans if completion fails', async () => {
+    const secondScan = {
+      ...pendingScan,
+      id: 'scan-2',
+      barcode: 'STUDENT002',
+      scannedAt: '2026-12-10T10:01:00.000Z',
+    };
+
+    queueMocks.getPendingScans.mockResolvedValue([pendingScan, secondScan]);
     queueMocks.claimScan.mockResolvedValue(claimedScan);
     queueMocks.completeScan.mockResolvedValue(false);
 
@@ -305,8 +371,12 @@ describe('syncPendingScans', () => {
     const result = await syncPendingScans(submit);
 
     expect(submit).toHaveBeenCalledOnce();
+    expect(queueMocks.claimScan).toHaveBeenCalledOnce();
+    expect(queueMocks.completeScan).toHaveBeenCalledOnce();
+
     expect(result.processed).toBe(0);
     expect(result.skipped).toBe(1);
+    expect(result.responses).toEqual([]);
   });
 
   it('coalesces concurrent synchronization calls', async () => {
@@ -397,6 +467,37 @@ describe('syncPendingScans', () => {
 
     expect(result.failed).toBe(1);
     expect(result.processed).toBe(1);
+  });
+
+  it('retries HTTP 425 and stops processing newer scans', async () => {
+    const secondScan = {
+      ...pendingScan,
+      id: 'scan-2',
+      barcode: 'STUDENT002',
+    };
+
+    queueMocks.getPendingScans.mockResolvedValue([pendingScan, secondScan]);
+    queueMocks.claimScan.mockResolvedValue(claimedScan);
+
+    const submit = vi.fn().mockRejectedValue(new KioskApiError('Too Early', 425));
+
+    const result = await syncPendingScans(submit);
+
+    expect(queueMocks.scheduleScanRetry).toHaveBeenCalledOnce();
+    expect(queueMocks.scheduleScanRetry).toHaveBeenCalledWith(
+      'scan-1',
+      'claim-token-1',
+      expect.any(String),
+      'Too Early',
+    );
+
+    expect(queueMocks.rejectScan).not.toHaveBeenCalled();
+    expect(queueMocks.completeScan).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledOnce();
+    expect(queueMocks.claimScan).toHaveBeenCalledOnce();
+
+    expect(result.failed).toBe(1);
+    expect(result.processed).toBe(0);
   });
 
   it('uses Retry-After when scheduling a rate-limited scan', async () => {

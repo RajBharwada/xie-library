@@ -155,7 +155,10 @@ export function KioskPage() {
     screen.status !== 'IDLE' && screen.status !== 'PROCESSING' && screen.status !== 'ERROR';
 
   const person =
-    isResult && screen.status !== 'OFFLINE_PENDING' && screen.response.outcome !== 'INVALID_ID'
+    isResult &&
+    screen.status !== 'OFFLINE_PENDING' &&
+    screen.status !== 'INACTIVE_ID' &&
+    screen.response.outcome !== 'INVALID_ID'
       ? screen.response.person
       : undefined;
 
@@ -269,13 +272,18 @@ export function KioskPage() {
           </button>
         </form>
 
-        <p className="kiosk-status" aria-live="polite">
+        <p className="kiosk-status" role="status" aria-live="polite" aria-atomic="true">
           {screen.status === 'IDLE' && isOnline && 'Waiting for barcode scan...'}
           {screen.status === 'IDLE' && !isOnline && 'Offline — scans will be saved locally.'}
-          {screen.status === 'PROCESSING' && 'Contacting attendance server...'}
-          {isResult && screen.status !== 'OFFLINE_PENDING' && 'Returning to scanner shortly...'}
-          {screen.status === 'OFFLINE_PENDING' && 'Saved locally. Attendance is not confirmed.'}
-          {screen.status === 'ERROR' && 'Please scan again.'}
+          {screen.status === 'PROCESSING' && 'Processing scan. Please wait.'}
+          {screen.status === 'WELCOME' && 'Entry recorded successfully.'}
+          {screen.status === 'GOODBYE' && 'Exit recorded successfully.'}
+          {screen.status === 'INVALID_ID' && 'Invalid library ID. Please try again.'}
+          {screen.status === 'INACTIVE_ID' && 'This library ID is inactive.'}
+          {screen.status === 'ALREADY_LOGGED' && 'This scan was already recorded.'}
+          {screen.status === 'OFFLINE_PENDING' &&
+            'Scan saved locally. Attendance is not confirmed.'}
+          {screen.status === 'ERROR' && 'Scan failed. Please try again.'}
         </p>
 
         {pendingCount !== null && pendingCount > 0 && (

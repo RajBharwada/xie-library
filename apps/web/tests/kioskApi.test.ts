@@ -15,10 +15,15 @@ const person = {
   department: 'Computer Engineering',
 };
 
-function createResponse(data: unknown, status = 200): Response {
+function createResponse(
+  data: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: new Headers(headers),
     json: async () => data,
   } as Response;
 }
@@ -27,6 +32,20 @@ describe('Kiosk frontend API', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('returns zero for a past HTTP-date Retry-After value', async () => {
+    const pastDate = new Date(Date.now() - 60_000).toUTCString();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': pastDate })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 0,
+    });
   });
 
   it('sends the barcode to the kiosk scan endpoint', async () => {
@@ -209,5 +228,135 @@ describe('Kiosk frontend API', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  });
+
+  it('parses a valid Retry-After delay in seconds', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': '30' })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 30_000,
+    });
+  });
+
+  it('ignores an excessively large Retry-After value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          createResponse({}, 429, { 'Retry-After': '999999999999999999999999999' }),
+        ),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: null,
+    });
+  });
+
+  it('ignores a Retry-After value that overflows when converted to milliseconds', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': '9007199254740991' })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: null,
+    });
+  });
+
+  it('ignores an invalid Retry-After value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': 'not-a-date' })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: null,
+    });
+  });
+
+  it('ignores an impossible HTTP-date Retry-After value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        createResponse({}, 429, {
+          'Retry-After': 'Mon, 32 Nov 2026 08:49:37 GMT',
+        }),
+      ),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: null,
+    });
+  });
+
+  it('accepts a valid future HTTP-date Retry-After value', async () => {
+    const futureDate = new Date(Date.now() + 60_000).toUTCString();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': futureDate })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: expect.any(Number),
+    });
+  });
+
+  it('accepts a zero-second Retry-After value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': '0' })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 0,
+    });
+  });
+
+  it('ignores a negative Retry-After delay-seconds value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': '-30' })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: null,
+    });
+  });
+
+  it('ignores a fractional Retry-After delay-seconds value', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': '1.5' })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: null,
+    });
+  });
+
+  it('accepts whitespace around a valid Retry-After delay', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createResponse({}, 429, { 'Retry-After': ' 30 ' })),
+    );
+
+    await expect(scanLibraryId(scanRequest)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 30_000,
+    });
   });
 });

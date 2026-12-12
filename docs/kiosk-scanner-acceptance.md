@@ -93,8 +93,10 @@ These checks must be performed after the decision engine is connected to the dat
 - [ ] The API does not expose barcode values in application logs.
 - [ ] The system handles the expected scanning load, including a test of 50 scans per minute.
 - [ ] A scan is persisted in the offline queue before its first network transmission.
+- [ ] Restoring network connectivity updates the kiosk online status but does not automatically start synchronization.
+- [ ] Submitting a subsequent scan while online can trigger synchronization of eligible pending scans using the current interim lexicographic timestamp ordering; precision-safe chronological ordering remains pending canonical shared-comparator integration.
 - [ ] The scan ID and original timestamp remain unchanged across retries.
-- [ ] Older unresolved scans are not overtaken by newer scans.
+- [ ] Precision-safe ordering is verified for timestamps with variable fractional-second precision after canonical shared-comparator integration.
 - [ ] Authentication-blocked scans prevent further synchronization until authentication is restored.
 - [ ] Synchronization is coordinated across browser tabs.
 - [ ] API requests use a bounded timeout.
