@@ -316,3 +316,377 @@ See [Email OTP Authentication](security/email-otp.md)
 for the implemented OTP security policy, service
 lifecycle, HTTP route foundation, known limitations
 and production activation requirements.
+
+## 16. Shared Contract Security and Privacy Boundaries
+
+This section records the security boundaries introduced by the shared
+contract implementation through Step 183.
+
+It supplements the existing authentication and authorization policies.
+It does not replace established staff permissions or establish that
+pending runtime security mechanisms have been implemented.
+
+See the [Shared API Contract Reference](api/shared-contracts.md)
+and the [Shared Package README](../packages/shared/README.md).
+
+### SEC-01 — Runtime validation boundaries
+
+The shared package defines runtime validation schemas, TypeScript
+types and contextual consistency checks.
+
+Schema validation does not authenticate callers, authorize operations,
+establish database integrity or prove that transactions committed.
+
+The API must independently enforce authentication, authorization,
+business rules and persistence requirements.
+
+TypeScript types alone must not be used to validate untrusted data.
+
+### SEC-02 — Strict request and response validation
+
+New strict domain contracts reject unexpected fields.
+
+Consumers must validate untrusted input using the appropriate schema
+and use the parsed output rather than the original input.
+
+API responses must be explicitly constructed from permitted fields.
+
+Internal database records and authentication contexts must not be
+serialized directly into public responses.
+
+Existing foundation contracts retain their documented validation
+behavior until deliberately revised.
+
+Contextual validation must be applied where request-response
+relationships are required.
+
+### SEC-03 — Staff and kiosk authentication separation
+
+Staff and kiosk authentication remain independent mechanisms.
+
+A valid staff identity does not grant kiosk permissions.
+
+A valid kiosk identity does not grant staff permissions.
+
+Authentication and authorization must be enforced by trusted
+backend middleware.
+
+Anonymous or invalid authentication must not grant protected access.
+
+Existing HTTP 401 and HTTP 403 policies remain applicable.
+
+### SEC-04 — Server-authoritative device identity
+
+The authenticated device UUID is the authoritative kiosk identity.
+
+Device identity must be established from validated credentials
+and trusted backend authentication context.
+
+Client-supplied identity headers, request body fields, device names
+and browser storage values must not establish backend identity.
+
+Kiosk scan requests must not contain device identifiers or credentials.
+
+The proposed kiosk identity endpoint is GET /api/kiosk/me.
+
+Its response must contain only the authenticated device identity
+defined by KioskDeviceMeResponseSchema.
+
+This endpoint remains a proposed runtime integration target.
+
+### SEC-05 — Device credential representation
+
+KioskDeviceTokenSchema validates the canonical unpadded Base64URL
+representation of a 32-byte credential.
+
+The encoded representation contains exactly 43 characters.
+
+Credential validation must not trim or normalize the supplied token.
+
+A syntactically valid credential does not establish authenticity,
+entropy, active device status or authorization.
+
+Production credentials must be generated using cryptographically
+secure randomness.
+
+Shared credential syntax has been verified against the existing
+backend token validation utility.
+
+### SEC-06 — Credential storage and transmission
+
+The existing kiosk credential requirements remain authoritative.
+
+Kiosk credentials are transmitted through the x-kiosk-token header
+over HTTPS in production.
+
+Database storage uses SHA-256 token hashes.
+
+Raw credentials must not be persisted in database device records.
+
+Raw credentials and credential hashes must not appear in public
+device identity or management profile responses.
+
+Credentials must not be embedded in frontend builds, source code,
+offline scan records or application logs.
+
+The existing prohibition on returning authentication tokens in JSON
+responses remains in force.
+
+A secure provisioning and credential delivery mechanism must be
+resolved before runtime provisioning is implemented.
+
+### SEC-07 — Credential rotation
+
+Credential rotation changes the credential associated with an
+existing device without changing its stable device UUID.
+
+Rotation must not transfer queue ownership or create a new device
+identity merely because the credential changed.
+
+The previous credential must fail subsequent authentication after
+successful rotation.
+
+Credential replacement and relevant audit persistence must be
+coordinated atomically.
+
+The treatment of already authenticated in-flight requests requires
+an explicit runtime policy.
+
+Rotation authorization and secure credential delivery remain
+pending runtime design and implementation.
+
+### SEC-08 — Device replacement and revocation
+
+Provisioning a different device must establish a distinct device UUID.
+
+Replacement devices must not automatically inherit pending scans
+belonging to another device.
+
+Inactive and revoked devices must not authenticate.
+
+Revocation must not silently delete or transfer locally queued scans.
+
+Device names are descriptive labels and must not determine identity
+or queue ownership.
+
+Device lifecycle operations require explicit management authorization
+and security auditing.
+
+Automatic device reactivation and deletion are outside the current
+shared contract scope.
+
+### SEC-09 — Kiosk response privacy
+
+Kiosk scan responses must expose only the fields permitted by the
+canonical outcome-specific response schema.
+
+WELCOME, GOODBYE and ALREADY_LOGGED may expose the permitted display
+person representation.
+
+The display person representation contains only firstName and
+department.
+
+INVALID_ID and INACTIVE_ID responses must not contain person details
+or attendance actions.
+
+Internal identifiers, complete person records, credentials and
+credential hashes must not be included in public kiosk responses.
+
+This privacy boundary is implemented and tested in the shared package.
+
+Existing API and frontend consumers must be updated to enforce it
+before runtime integration is considered complete.
+
+### SEC-10 — Offline queue ownership
+
+The stable authenticated device UUID must determine offline queue
+ownership independently of the current credential.
+
+Every newly queued scan must have an established device owner.
+
+Queue retrieval, counting, claiming, completion, rejection,
+interrupted-scan recovery and authentication-blocked recovery
+must be scoped to the owning device.
+
+Credential rotation for the same device preserves queue ownership.
+
+Provisioning a different device must isolate its queue.
+
+Device changes must prevent stale synchronization work from
+submitting another device's scans.
+
+Queue ownership must initially originate from server-confirmed
+device identity.
+
+Previously verified identity may support offline restart, but it
+does not establish current backend authorization.
+
+Locally queued attendance is not confirmed attendance.
+
+Browser queue isolation does not protect against malicious scripts
+with access to the same browser origin.
+
+These requirements remain pending frontend integration and testing.
+
+### SEC-11 — Legacy queue record quarantine
+
+The proposed migration policy for existing queue records without
+established ownership is quarantine.
+
+Unowned records must not be automatically assigned to whichever
+device authenticates next.
+
+Quarantined records must not participate in normal synchronization.
+
+Migration must preserve records without silently deleting or
+transferring them.
+
+Any recovery or reconciliation workflow requires an explicitly
+authorized policy and appropriate auditability.
+
+The exact migration, retention and recovery mechanisms remain
+pending design and implementation.
+
+### SEC-12 — Idempotency and replay protection
+
+The authoritative kiosk scan idempotency identity is the pair
+(device_id, scan_id).
+
+The device identifier must originate from authenticated backend
+context.
+
+The scan identifier must originate from the validated scan request.
+
+Retries must preserve the original scanId, barcode and scannedAt.
+
+KioskScanExchangeSchema requires the response scan timestamp to
+represent the original request scan instant.
+
+The backend must enforce atomic attendance processing and
+idempotency persistence.
+
+Concurrent submissions must not produce duplicate attendance effects.
+
+Reusing an idempotency identity with a conflicting request payload
+must not silently create another attendance operation.
+
+Authentication failures must not cause silent queue deletion.
+
+HTTP 408, 425 and 429 must not be classified as permanent scan
+rejections solely because they are client-error status codes.
+
+Database transactions, replay behavior, retention and concurrency
+require runtime integration verification.
+
+### SEC-13 — Settings authorization
+
+The existing staff role policy remains authoritative.
+
+Librarians retain attendance mode management permissions.
+
+Administrator-only settings management is not an established policy
+for all settings fields.
+
+LibrarySettingsSchema defines four operational settings fields.
+
+UpdateSettingsRequestSchema represents a complete settings object,
+not a partial update.
+
+The precise field-level authorization model and route design must
+be resolved before settings update integration.
+
+A complete settings replacement must not permit a caller to modify
+fields outside their authorized permissions.
+
+Settings changes require backend authorization, transactional
+persistence and appropriate auditing.
+
+Concurrent updates and lost-update prevention require an explicit
+runtime policy.
+
+Authenticated kiosk access to operational settings must not grant
+settings modification privileges.
+
+### SEC-14 — Reporting and historical data privacy
+
+Reporting and attendance access must remain subject to the existing
+staff authorization policy.
+
+Schema validation does not grant access to attendance records,
+person profiles, analytics or exports.
+
+Historical reporting must use the attendance attributes associated
+with each visit rather than silently substituting current person
+profile attributes.
+
+Reporting calendar dates must use Asia/Kolkata.
+
+The implemented reporting range limit is 366 inclusive calendar days.
+
+This validation limit is not a database performance guarantee.
+
+Reporting responses and exports must disclose only authorized data.
+
+Cursor syntax validation does not establish cursor authenticity,
+filter binding or authorization.
+
+Actual database filtering, aggregation, export authorization and
+data access boundaries require runtime verification.
+
+### SEC-15 — Security logging and error sanitization
+
+The existing logging prohibitions remain in force.
+
+Credential hashes, raw authentication inputs, full validation inputs
+and unnecessary personal information must not be included in
+application diagnostics.
+
+Client-facing errors must not expose internal SQL details,
+authentication secrets or stack traces.
+
+Security-sensitive device lifecycle operations and settings changes
+must be audited.
+
+Audit records must not contain authentication secrets.
+
+Diagnostic logging and audit persistence must be designed to preserve
+accountability without unnecessarily exposing personal information.
+
+### SEC-16 — Runtime security verification
+
+At the completion of Step 183, shared contract verification included:
+
+- 128 public runtime exports.
+- 110 public validation schemas.
+- 14 contextual exchange schemas.
+- 4501 shared package tests across 30 files.
+- 5027 repository tests across 55 files.
+- 8087 device credential format parity comparisons with the existing
+  backend token validation utility.
+
+These are historical verification results, not production security
+certification.
+
+The shared contract implementation does not establish completion
+of the following runtime controls:
+
+- PostgreSQL-backed device authentication.
+- Device provisioning, credential rotation and revocation.
+- Device-scoped offline queue migration and synchronization.
+- Authentication and authorization enforcement on integrated routes.
+- Atomic attendance processing and concurrent idempotent replay.
+- Settings field-level authorization and concurrent update handling.
+- Authorized reporting and export operations.
+- Production security logging and audit persistence.
+- Browser compatibility and physical scanner verification.
+
+Runtime integration must include positive, negative, privacy,
+authorization, replay, concurrency and failure-recovery tests.
+
+Only synthetic data may be used in automated verification.
+
+The existing implementation status sections remain historical
+foundation records. This section adds the shared-contract checkpoint
+without asserting that unrelated authentication work is complete.
+
+Passing shared contract tests does not establish production readiness.
