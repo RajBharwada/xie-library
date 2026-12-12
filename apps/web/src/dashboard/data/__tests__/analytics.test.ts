@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { mockLibraryEntries } from '../libraryEntries';
-import { mockPeople } from '../people';
+import { mockLibraryEntries } from '../../dev/libraryEntries';
+import { mockPeople } from '../../dev/people';
 import {
   calculateLibraryEntrySummary,
   calculateDailyLibraryEntries,

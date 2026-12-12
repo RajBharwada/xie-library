@@ -255,3 +255,33 @@
     justify-content: space-between;
   }
 }
+
+/* Development demo data warning */
+.demo-warning {
+  padding: 14px 18px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* Production manual-entry unavailable state */
+.manual-dashboard-unavailable {
+  min-height: 220px;
+  justify-content: center;
+}
+
+.manual-dashboard-unavailable .manual-dashboard-header {
+  padding: 28px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.manual-dashboard-unavailable .manual-dashboard-header p {
+  max-width: 560px;
+  line-height: 1.6;
+}

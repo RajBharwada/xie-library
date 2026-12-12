@@ -1,4 +1,4 @@
-import type { LibraryEntry } from './types';
+import type { LibraryEntry } from '../data/types';
 
 export const mockLibraryEntries: LibraryEntry[] = [
   // 10 December 2026

@@ -1,4 +1,4 @@
-import type { DashboardPerson } from './types';
+import type { DashboardPerson } from '../data/types';
 
 export const mockPeople: DashboardPerson[] = [
   {
