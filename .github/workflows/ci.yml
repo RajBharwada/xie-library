@@ -91,3 +91,96 @@ jobs:
 
       - name: Audit all dependencies
         run: npm audit --audit-level=high
+
+  database:
+    name: PostgreSQL Functional and Concurrency Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.2'
+          cache: npm
+
+      - name: Verify runtime and Docker
+        run: |
+          node --version
+          npm --version
+          docker --version
+          docker compose version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify clean database environment
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          test ! -e .env.schema-test
+
+          test -z "$(docker ps -aq \
+            --filter label=com.docker.compose.project=xie-library-schema-test)"
+
+          if docker volume inspect \
+            xie-library-schema-test_postgres_data >/dev/null 2>&1
+          then
+            echo "Unexpected existing database volume" >&2
+            exit 1
+          fi
+
+          if docker network inspect \
+            xie-library-schema-test_database >/dev/null 2>&1
+          then
+            echo "Unexpected existing database network" >&2
+            exit 1
+          fi
+
+          echo "DATABASE_CI_CLEANUP_ALLOWED=true" >> "$GITHUB_ENV"
+
+      - name: Generate isolated database credentials
+        run: node db/scripts/create-test-env.js schema-test
+
+      - name: Start isolated PostgreSQL
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          source db/scripts/schema-test-helpers.sh
+
+          dc_schema config --quiet
+
+          dc_schema up -d \
+            --no-deps \
+            --wait \
+            --wait-timeout 120 \
+            postgres
+
+      - name: Run database verification suites
+        shell: bash
+        run: |
+          bash db/scripts/run-database-tests.sh \
+            --confirm-schema-test
+
+      - name: Remove CI database resources
+        if: ${{ always() && env.DATABASE_CI_CLEANUP_ALLOWED == 'true' }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -f .env.schema-test ]]; then
+            source db/scripts/schema-test-helpers.sh
+
+            dc_schema --profile tools down \
+              --volumes \
+              --remove-orphans
+
+            rm -f .env.schema-test
+          fi

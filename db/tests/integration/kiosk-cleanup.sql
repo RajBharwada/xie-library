@@ -1,0 +1,34 @@
+
+\set ON_ERROR_STOP on
+
+BEGIN;
+
+DELETE FROM public.kiosk_scan_requests
+WHERE device_id IN (
+    '00000000-0000-4000-8000-000000002001',
+    '00000000-0000-4000-8000-000000002002'
+);
+
+DELETE FROM public.visits
+WHERE xie_id IN (
+    'TEST-INTEGRATION-KIOSK-001',
+    'TEST-INTEGRATION-KIOSK-002'
+);
+
+DELETE FROM public.kiosk_devices
+WHERE id IN (
+    '00000000-0000-4000-8000-000000002001',
+    '00000000-0000-4000-8000-000000002002'
+)
+AND name LIKE 'Synthetic Integration Device %';
+
+DELETE FROM public.people
+WHERE xie_id IN (
+    'TEST-INTEGRATION-KIOSK-001',
+    'TEST-INTEGRATION-KIOSK-002'
+)
+AND full_name LIKE 'Synthetic Kiosk Student %';
+
+COMMIT;
+
+\echo KIOSK INTEGRATION FIXTURES: REMOVED
