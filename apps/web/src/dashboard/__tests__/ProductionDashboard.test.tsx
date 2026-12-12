@@ -1,4 +1,3 @@
-
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from '@testing-library/react';
@@ -20,17 +19,13 @@ describe('Production dashboard availability', () => {
   it('shows analytics unavailable in production', () => {
     render(<Dashboard />);
 
-    expect(
-      screen.getByRole('heading', { name: /analytics unavailable/i }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /analytics unavailable/i })).toBeTruthy();
   });
 
   it('shows manual entry unavailable in production', () => {
     render(<ManualEntryDashboard />);
 
-    expect(
-      screen.getByRole('heading', { name: /manual entry unavailable/i }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /manual entry unavailable/i })).toBeTruthy();
   });
 
   it('does not expose demo attendance controls in production', () => {
