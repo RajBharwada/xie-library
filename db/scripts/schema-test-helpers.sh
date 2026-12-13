@@ -1,30 +1,67 @@
 #!/usr/bin/env bash
 
 XIE_SCHEMA_ROOT="$(
-  cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd
+  builtin cd -P -- "${BASH_SOURCE[0]%/*}/../.." &&
+    builtin pwd -P
 )"
 
 dc_schema() {
-  if [[ ! -f "$XIE_SCHEMA_ROOT/.env.schema-test" ]]; then
-    echo "Schema-test environment file missing" >&2
-    return 1
+  /usr/bin/env -i \
+    PATH=/usr/bin:/bin \
+    LANG=C \
+    LC_ALL=C \
+    TZ=UTC \
+    /usr/bin/node --input-type=module - "$XIE_SCHEMA_ROOT" <<'JS'
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+
+try {
+  const root = process.argv[2];
+
+  const trust = await import(
+    pathToFileURL(resolve(root, 'db/scripts/schema-test-executable-trust.js'))
+  );
+
+  const config = await import(
+    pathToFileURL(resolve(root, 'db/scripts/schema-test-docker-config.js'))
+  );
+
+  const plugins = await import(
+    pathToFileURL(resolve(root, 'db/scripts/schema-test-docker-plugin-trust.js'))
+  );
+
+  const credentials = await import(
+    pathToFileURL(resolve(root, 'db/scripts/schema-test-runtime-credentials.js'))
+  );
+
+  trust.assertSchemaTestTrustedExecutable('node');
+  trust.assertSchemaTestTrustedExecutable('docker');
+
+  config.assertSchemaTestDockerConfigDirectory();
+  plugins.assertSchemaTestDockerPluginTrust();
+  credentials.loadRuntimeCredentials();
+} catch {
+  console.error('Schema-test execution prerequisites rejected');
+  process.exitCode = 1;
+}
+JS
+
+  local validation_status=$?
+
+  if (( validation_status != 0 )); then
+    return "$validation_status"
   fi
 
-  env \
-    -u POSTGRES_USER \
-    -u POSTGRES_DB \
-    -u POSTGRES_PASSWORD \
-    -u LIBRARY_MIGRATE_PASSWORD \
-    -u LIBRARY_APP_PASSWORD \
-    -u MIGRATE_DATABASE_URL \
-    -u DATABASE_URL \
-    -u POSTGRES_HOST \
-    -u POSTGRES_PORT \
-    -u COMPOSE_ENV_FILES \
-    -u COMPOSE_FILE \
-    -u COMPOSE_PROJECT_NAME \
-    -u NODE_ENV \
-    docker compose \
+  /usr/bin/env -i \
+    PATH=/usr/bin:/bin \
+    LANG=C \
+    LC_ALL=C \
+    TZ=UTC \
+    DOCKER_HOST=unix:///var/run/docker.sock \
+    /usr/bin/docker \
+      --config "$XIE_SCHEMA_ROOT/tmp/schema-test-docker-config" \
+      --host unix:///var/run/docker.sock \
+      compose \
       --project-directory "$XIE_SCHEMA_ROOT" \
       --file "$XIE_SCHEMA_ROOT/deploy/docker-compose.yml" \
       --env-file "$XIE_SCHEMA_ROOT/.env.schema-test" \

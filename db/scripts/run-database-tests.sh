@@ -1,8 +1,8 @@
-#!/usr/bin/env bash
+#!/usr/bin/bash -p
 
 set -Eeuo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(builtin cd -P -- "${BASH_SOURCE[0]%/*}/../.." && builtin pwd -P)"
 
 cd "$ROOT"
 
@@ -16,31 +16,10 @@ VOLUME="${PROJECT}_postgres_data"
 NETWORK="${PROJECT}_database"
 
 verify_target() {
-    test "$(docker inspect "$CONTAINER" \
-        --format '{{index .Config.Labels "com.docker.compose.project"}}')" \
-        = "$PROJECT"
-
-    test "$(docker inspect "$CONTAINER" \
-        --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')" \
-        = "$VOLUME"
-
-    test "$(docker inspect "$CONTAINER" \
-        --format '{{.State.Health.Status}}')" \
-        = "healthy"
-
-    test "$(docker network inspect "$NETWORK" \
-        --format '{{.Internal}}')" \
-        = "true"
-
-    test "$(docker network inspect "$NETWORK" \
-        --format '{{range .Containers}}{{println .Name}}{{end}}')" \
-        = "$CONTAINER"
-
-    test "$(docker inspect "$CONTAINER" \
-        --format '{{len .NetworkSettings.Networks}}')" \
-        = "1"
-
-    test -z "$(docker port "$CONTAINER")"
+    /usr/bin/env -i \
+        PATH=/usr/bin:/bin \
+        LANG=C LC_ALL=C TZ=UTC \
+        /usr/bin/node "$ROOT/db/scripts/verify-schema-test-target.js"
 }
 
 assert_empty_application_data() {
@@ -149,6 +128,59 @@ echo "========== KIOSK CONCURRENCY =========="
 
 bash db/scripts/run-kiosk-integration.sh
 
+echo "========== BUILD RUNTIME API IMAGE =========="
+
+dc_schema build api
+
+echo "========== DATABASE RUNTIME INTEGRATION =========="
+
+RUNTIME_SUITES=0
+
+for test_file in \
+    database-runtime.integration.mjs \
+    database-identity.integration.mjs \
+    database-transaction.integration.mjs \
+    database-commit.integration.mjs \
+    database-concurrency.integration.mjs \
+    database-failure.integration.mjs \
+    database-replacement.integration.mjs \
+    database-shutdown.integration.mjs
+do
+    test -f "apps/api/tests/integration/$test_file"
+
+    /usr/bin/bash -p db/scripts/run-runtime-integration.sh "$test_file"
+
+    RUNTIME_SUITES=$((RUNTIME_SUITES + 1))
+done
+
+test "$RUNTIME_SUITES" -eq 8
+
+verify_target
+assert_empty_application_data
+
+echo "========== DATABASE PRIVILEGE INTEGRATION =========="
+
+/usr/bin/bash -p db/scripts/run-privilege-integration.sh \
+    --confirm-schema-test
+
+verify_target
+assert_empty_application_data
+
+echo "========== DATABASE OUTAGE INTEGRATION =========="
+
+/usr/bin/bash -p db/scripts/run-outage-integration.sh \
+    --confirm-schema-test
+
+verify_target
+assert_empty_application_data
+printf '\n=== Live kiosk HTTP authentication ===\n'
+/usr/bin/bash -p "$ROOT/db/scripts/run-kiosk-http-integration.sh" --confirm-schema-test
+verify_target
+assert_empty_application_data
+
+verify_target
+assert_empty_application_data
+
 echo "========== FINAL DATABASE VERIFICATION =========="
 
 verify_target
@@ -180,5 +212,9 @@ echo "PASS: All four SQL functional suites"
 echo "PASS: All four concurrency integration suites"
 echo "PASS: No residual application test records"
 echo "PASS: Database constraints and indexes valid"
+
+echo "PASS: All eight runtime integration suites"
+echo "PASS: Privilege rejection and recovery suites"
+echo "PASS: Database outage and recovery suite"
 
 echo "ALL DATABASE VERIFICATION SUITES PASSED"
