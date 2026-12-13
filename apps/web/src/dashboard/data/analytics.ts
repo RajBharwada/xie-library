@@ -1,26 +1,18 @@
+import { getReportingDate } from '@xie-library/shared';
+
 import type {
-  DashboardPerson,
   LibraryEntry,
   LibraryEntrySummary,
   DailyLibraryEntries,
   DepartmentLibraryEntries,
 } from './types';
 
-export function calculateLibraryEntrySummary(
-  entries: LibraryEntry[],
-  people: DashboardPerson[],
-): LibraryEntrySummary {
-  const personMap = new Map(people.map((person) => [person.id, person]));
+export function calculateLibraryEntrySummary(entries: LibraryEntry[]): LibraryEntrySummary {
+  const uniqueVisitorIds = new Set(entries.map((entry) => entry.xieId));
 
-  const uniqueVisitorIds = new Set(entries.map((entry) => entry.personId));
+  const studentEntries = entries.filter((entry) => entry.personType === 'student').length;
 
-  const studentEntries = entries.filter(
-    (entry) => personMap.get(entry.personId)?.personType === 'Student',
-  ).length;
-
-  const facultyEntries = entries.filter(
-    (entry) => personMap.get(entry.personId)?.personType === 'Faculty',
-  ).length;
+  const facultyEntries = entries.filter((entry) => entry.personType === 'faculty').length;
 
   return {
     totalEntries: entries.length,
@@ -34,7 +26,7 @@ export function calculateDailyLibraryEntries(entries: LibraryEntry[]): DailyLibr
   const dailyMap = new Map<string, number>();
 
   for (const entry of entries) {
-    const date = entry.scannedAt.slice(0, 10);
+    const date = getReportingDate(entry.entryAt);
     dailyMap.set(date, (dailyMap.get(date) ?? 0) + 1);
   }
 
@@ -46,18 +38,11 @@ export function calculateDailyLibraryEntries(entries: LibraryEntry[]): DailyLibr
 
 export function calculateDepartmentLibraryEntries(
   entries: LibraryEntry[],
-  people: DashboardPerson[],
 ): DepartmentLibraryEntries[] {
-  const personDepartments = new Map(people.map((person) => [person.id, person.department]));
-
   const departmentMap = new Map<string, number>();
 
   for (const entry of entries) {
-    const department = personDepartments.get(entry.personId);
-
-    if (!department) continue;
-
-    departmentMap.set(department, (departmentMap.get(department) ?? 0) + 1);
+    departmentMap.set(entry.department, (departmentMap.get(entry.department) ?? 0) + 1);
   }
 
   return Array.from(departmentMap, ([department, totalEntries]) => ({

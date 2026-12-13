@@ -1,3 +1,5 @@
+import type { VisitRecord } from '@xie-library/shared';
+
 export type PersonType = 'Student' | 'Faculty';
 
 export interface DashboardPerson {
@@ -12,11 +14,7 @@ export interface DashboardPerson {
   email: string;
 }
 
-export interface LibraryEntry {
-  id: string;
-  personId: string;
-  scannedAt: string;
-}
+export type LibraryEntry = VisitRecord;
 
 export interface DashboardFilters {
   startDate: string;

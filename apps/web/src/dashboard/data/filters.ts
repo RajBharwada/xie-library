@@ -1,3 +1,5 @@
+import { getReportingDate } from '@xie-library/shared';
+
 import type { DashboardFilters, DashboardPerson, LibraryEntry } from './types';
 
 export function filterPeople(
@@ -17,19 +19,20 @@ export function filterPeople(
 
 export function filterLibraryEntries(
   entries: LibraryEntry[],
-  people: DashboardPerson[],
   filters: DashboardFilters,
 ): LibraryEntry[] {
-  const filteredPeople = filterPeople(people, filters);
-  const filteredPersonIds = new Set(filteredPeople.map((person) => person.id));
-
   return entries.filter((entry) => {
-    const entryDate = entry.scannedAt.slice(0, 10);
+    const entryDate = getReportingDate(entry.entryAt);
 
-    const matchesPerson = filteredPersonIds.has(entry.personId);
+    const matchesDepartment =
+      filters.department === 'All' || entry.department === filters.department;
+
+    const matchesPersonType =
+      filters.personType === 'All' || entry.personType === filters.personType.toLowerCase();
+
     const matchesStartDate = !filters.startDate || entryDate >= filters.startDate;
     const matchesEndDate = !filters.endDate || entryDate <= filters.endDate;
 
-    return matchesPerson && matchesStartDate && matchesEndDate;
+    return matchesDepartment && matchesPersonType && matchesStartDate && matchesEndDate;
   });
 }

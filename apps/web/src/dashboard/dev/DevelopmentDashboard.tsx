@@ -21,11 +21,11 @@ const initialFilters: DashboardFilters = {
 export default function DevelopmentDashboard() {
   const [filters, setFilters] = useState<DashboardFilters>(initialFilters);
 
-  const { people, entries } = getDemoDashboardData();
+  const { entries } = getDemoDashboardData();
 
-  const filteredEntries = filterLibraryEntries(entries, people, filters);
+  const filteredEntries = filterLibraryEntries(entries, filters);
 
-  const summary = calculateLibraryEntrySummary(filteredEntries, people);
+  const summary = calculateLibraryEntrySummary(filteredEntries);
 
   return (
     <div className="dashboard">

@@ -8,7 +8,7 @@ import {
   calculateDepartmentLibraryEntries,
 } from '../analytics';
 import { filterLibraryEntries, filterPeople } from '../filters';
-import type { DashboardFilters } from '../types';
+import type { DashboardFilters, LibraryEntry } from '../types';
 
 const defaultFilters: DashboardFilters = {
   startDate: '',
@@ -64,19 +64,34 @@ describe('Library dashboard filters', () => {
     expect(result.every((person) => person.personType === 'Faculty')).toBe(true);
   });
 
-  it('filters library entries by date range', () => {
-    const result = filterLibraryEntries(mockLibraryEntries, mockPeople, {
+  it('filters library entries by India reporting date', () => {
+    const result = filterLibraryEntries(mockLibraryEntries, {
       ...defaultFilters,
       startDate: '2026-12-11',
       endDate: '2026-12-11',
     });
 
     expect(result).toHaveLength(12);
-    expect(result.every((entry) => entry.scannedAt.startsWith('2026-12-11'))).toBe(true);
+    expect(result.every((entry) => entry.entryAt.startsWith('2026-12-11'))).toBe(true);
+  });
+
+  it('uses the India reporting date rather than the UTC calendar date', () => {
+    const entry: LibraryEntry = {
+      ...mockLibraryEntries[0]!,
+      entryAt: '2026-12-10T18:45:00.000Z',
+    };
+
+    const result = filterLibraryEntries([entry], {
+      ...defaultFilters,
+      startDate: '2026-12-11',
+      endDate: '2026-12-11',
+    });
+
+    expect(result).toHaveLength(1);
   });
 
   it('returns no entries when the date range has no records', () => {
-    const result = filterLibraryEntries(mockLibraryEntries, mockPeople, {
+    const result = filterLibraryEntries(mockLibraryEntries, {
       ...defaultFilters,
       startDate: '2026-12-12',
       endDate: '2026-12-13',
@@ -86,7 +101,7 @@ describe('Library dashboard filters', () => {
   });
 
   it('filters entries by department and person type together', () => {
-    const result = filterLibraryEntries(mockLibraryEntries, mockPeople, {
+    const result = filterLibraryEntries(mockLibraryEntries, {
       ...defaultFilters,
       department: 'Computer Engineering',
       personType: 'Student',
@@ -94,33 +109,28 @@ describe('Library dashboard filters', () => {
 
     expect(result).toHaveLength(7);
     expect(
-      result.every((entry) => {
-        const person = mockPeople.find((item) => item.id === entry.personId);
-        return person?.department === 'Computer Engineering' && person.personType === 'Student';
-      }),
+      result.every(
+        (entry) => entry.department === 'Computer Engineering' && entry.personType === 'student',
+      ),
     ).toBe(true);
   });
 
   it('filters library entries by Computer Science and Engineering', () => {
-    const result = filterLibraryEntries(mockLibraryEntries, mockPeople, {
+    const result = filterLibraryEntries(mockLibraryEntries, {
       ...defaultFilters,
       department: 'Computer Science and Engineering',
     });
 
     expect(result).toHaveLength(4);
-    expect(
-      result.every(
-        (entry) =>
-          mockPeople.find((person) => person.id === entry.personId)?.department ===
-          'Computer Science and Engineering',
-      ),
-    ).toBe(true);
+    expect(result.every((entry) => entry.department === 'Computer Science and Engineering')).toBe(
+      true,
+    );
   });
 });
 
 describe('Library dashboard analytics', () => {
   it('calculates library entry summary correctly', () => {
-    const summary = calculateLibraryEntrySummary(mockLibraryEntries, mockPeople);
+    const summary = calculateLibraryEntrySummary(mockLibraryEntries);
 
     expect(summary).toEqual({
       totalEntries: 24,
@@ -131,7 +141,7 @@ describe('Library dashboard analytics', () => {
   });
 
   it('returns zero metrics for empty entries', () => {
-    const summary = calculateLibraryEntrySummary([], []);
+    const summary = calculateLibraryEntrySummary([]);
 
     expect(summary).toEqual({
       totalEntries: 0,
@@ -142,13 +152,13 @@ describe('Library dashboard analytics', () => {
   });
 
   it('counts repeat visits as separate entries', () => {
-    const summary = calculateLibraryEntrySummary(mockLibraryEntries, mockPeople);
+    const summary = calculateLibraryEntrySummary(mockLibraryEntries);
 
     expect(summary.totalEntries).toBe(24);
     expect(summary.uniqueVisitors).toBe(12);
   });
 
-  it('groups library entries by date', () => {
+  it('groups library entries by India reporting date', () => {
     const result = calculateDailyLibraryEntries(mockLibraryEntries);
 
     expect(result).toEqual([
@@ -157,8 +167,8 @@ describe('Library dashboard analytics', () => {
     ]);
   });
 
-  it('groups library entries by department', () => {
-    const result = calculateDepartmentLibraryEntries(mockLibraryEntries, mockPeople);
+  it('groups library entries by department using visit snapshots', () => {
+    const result = calculateDepartmentLibraryEntries(mockLibraryEntries);
 
     expect(result).toEqual([
       { department: 'Computer Engineering', totalEntries: 9 },
@@ -168,23 +178,44 @@ describe('Library dashboard analytics', () => {
     ]);
   });
 
-  it('ignores entries with unknown person IDs in category and department totals', () => {
-    const entriesWithUnknownPerson = [
-      ...mockLibraryEntries,
-      {
-        id: 'L025',
-        personId: 'UNKNOWN',
-        scannedAt: '2026-12-11T16:00:00',
-      },
-    ];
+  it('uses visit snapshot fields rather than current person profiles', () => {
+    const originalEntry = mockLibraryEntries[0]!;
 
-    const summary = calculateLibraryEntrySummary(entriesWithUnknownPerson, mockPeople);
+    const snapshotEntry: LibraryEntry = {
+      ...originalEntry,
+      department: 'Historical Department',
+      personType: 'faculty',
+      year: null,
+      division: null,
+    };
 
-    const departments = calculateDepartmentLibraryEntries(entriesWithUnknownPerson, mockPeople);
+    const summary = calculateLibraryEntrySummary([snapshotEntry]);
+    const departments = calculateDepartmentLibraryEntries([snapshotEntry]);
 
-    expect(summary.totalEntries).toBe(25);
-    expect(summary.uniqueVisitors).toBe(13);
-    expect(summary.studentEntries + summary.facultyEntries).toBe(24);
-    expect(departments.reduce((total, item) => total + item.totalEntries, 0)).toBe(24);
+    expect(summary).toEqual({
+      totalEntries: 1,
+      uniqueVisitors: 1,
+      studentEntries: 0,
+      facultyEntries: 1,
+    });
+
+    expect(departments).toEqual([{ department: 'Historical Department', totalEntries: 1 }]);
+  });
+
+  it('filters entries using their visit snapshot fields', () => {
+    const originalEntry = mockLibraryEntries[0]!;
+
+    const snapshotEntry: LibraryEntry = {
+      ...originalEntry,
+      department: 'Historical Department',
+    };
+
+    const result = filterLibraryEntries([snapshotEntry], {
+      ...defaultFilters,
+      department: 'Historical Department',
+    });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.department).toBe('Historical Department');
   });
 });
