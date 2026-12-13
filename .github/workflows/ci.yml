@@ -133,6 +133,61 @@ jobs:
 
           test "$(/usr/bin/node --version)" = "v22.23.2"
 
+          # Hosted Ubuntu images may expose coreutils through symlinks.
+          # Preserve the runtime's strict regular-file trust policy.
+          for executable in env sha256sum; do
+            destination="/usr/bin/$executable"
+            resolved="$(realpath -e "$destination")"
+
+            printf 'Hosted executable: %s -> %s\n' \
+              "$destination" "$resolved"
+
+            stat -c 'Original: %F uid=%u gid=%g mode=%a' \
+              "$destination"
+
+            stat -Lc 'Resolved: %F uid=%u gid=%g mode=%a' \
+              "$destination"
+
+            test -f "$resolved"
+            test -x "$resolved"
+            test "$(stat -c '%u' "$resolved")" = "0"
+
+            mode="$(stat -c '%a' "$resolved")"
+
+            if (( (8#$mode & 07022) != 0 )); then
+              echo "Unsafe resolved executable permissions" >&2
+              exit 1
+            fi
+
+            if [[ -L "$destination" ]]; then
+              case "$resolved" in
+                /usr/bin/*) ;;
+                *)
+                  echo "Unexpected executable target" >&2
+                  exit 1
+                  ;;
+              esac
+
+              temporary="$destination.xie-ci"
+
+              test ! -e "$temporary"
+              test ! -L "$temporary"
+
+              sudo install -o root -g root -m 0755 \
+                "$resolved" "$temporary"
+
+              cmp "$resolved" "$temporary"
+
+              sudo mv -T "$temporary" "$destination"
+            fi
+
+            test -f "$destination"
+            test ! -L "$destination"
+
+            stat -c 'Normalized: %F uid=%u gid=%g mode=%a' \
+              "$destination"
+          done
+
           /usr/bin/env -i \
             PATH=/usr/bin:/bin \
             LANG=C LC_ALL=C TZ=UTC \
