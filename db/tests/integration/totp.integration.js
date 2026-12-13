@@ -306,10 +306,16 @@ async function verifyChallenge(
         await client.query(
           `
             UPDATE public.totp_challenges
-            SET attempts = attempts + 1
+            SET
+              attempts = attempts + 1,
+              consumed_at = CASE
+                WHEN attempts + 1 >= $2
+                  THEN GREATEST(created_at, clock_timestamp())
+                ELSE consumed_at
+              END
             WHERE id_hash = $1
           `,
-          [challengeHash],
+          [challengeHash, MAX_ATTEMPTS],
         );
 
         return 'invalid_code';
@@ -521,7 +527,7 @@ async function main() {
 
   assert.equal(failures.filter((result) => result === 'invalid_code').length, 5);
 
-  assert.equal(failures.filter((result) => result === 'attempts_exceeded').length, 7);
+  assert.equal(failures.filter((result) => result === 'already_consumed').length, 7);
 
   pass('Concurrent failures respect five-attempt limit');
 
@@ -530,14 +536,14 @@ async function main() {
   state = await readState(b, challenge);
 
   assert.equal(state.attempts, 5);
-  assert.equal(state.consumed_at, null);
+  assert.ok(state.consumed_at);
   assert.equal(state.session_count, 2);
 
   pass('Exactly five failed attempts persisted');
 
   // Test 12: Correct step after exhaustion.
 
-  assert.equal(await verifyChallenge(c, challenge, BASE_STEP + 2), 'attempts_exceeded');
+  assert.equal(await verifyChallenge(c, challenge, BASE_STEP + 2), 'already_consumed');
 
   pass('Exhausted challenge rejects correct verification');
 
@@ -608,6 +614,32 @@ async function main() {
   );
 
   pass('Missing TOTP enrollment rejected');
+
+  state = await readState(b, challenge);
+
+  assert.equal(state.session_count, 0);
+  assert.equal(state.totp_last_used_step, null);
+  assert.ok(state.consumed_at);
+
+  pass('Security lifecycle changes revoke credentials and reset replay state');
+
+  challenge = await issueChallenge(a);
+
+  assert.equal(await verifyChallenge(a, challenge, BASE_STEP), 'authenticated');
+
+  challenge = await issueChallenge(a);
+
+  assert.equal(await verifyChallenge(b, challenge, BASE_STEP + 1), 'authenticated');
+
+  challenge = await issueChallenge(a);
+
+  state = await readState(c, challenge);
+
+  assert.equal(state.session_count, 2);
+  assert.equal(state.totp_last_used_step, String(BASE_STEP + 1));
+  assert.equal(state.consumed_at, null);
+
+  pass('Fresh authentication baseline established after lifecycle changes');
 
   // Test 19: Explicit transaction rollback.
 
