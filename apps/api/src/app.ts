@@ -15,10 +15,13 @@ import {
 
 import { kioskRoutes } from './routes/kiosk.js';
 
+import { authRoutes, type AuthRoutesOptions } from './routes/auth.js';
+
 import type { AttendanceHttpProcessor } from './attendance/http-processing.js';
 
 export interface ApplicationDependencies extends AuthenticationDependencies {
   attendanceProcessor?: AttendanceHttpProcessor;
+  staffAuthRoutes?: Pick<AuthRoutesOptions, 'issuance' | 'endpoints'>;
 }
 
 export async function buildApp(
@@ -61,6 +64,17 @@ export async function buildApp(
             attendanceProcessor: dependencies.attendanceProcessor,
           }),
     });
+
+    if (dependencies.staffAuthRoutes !== undefined) {
+      await app.register(authRoutes, {
+        issuance: dependencies.staffAuthRoutes.issuance,
+        ...(dependencies.staffAuthRoutes.endpoints === undefined
+          ? {}
+          : { endpoints: dependencies.staffAuthRoutes.endpoints }),
+        prefix: '/api/auth',
+        appOrigin: env.APP_ORIGIN,
+      });
+    }
 
     configureLifecycle?.(app);
 

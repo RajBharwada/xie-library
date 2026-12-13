@@ -12,7 +12,13 @@ import { AppError } from '../lib/errors.js';
 
 import { requireTrustedOrigin } from '../middleware/request-origin.js';
 
+import type { AuthenticationEndpointDependencies } from '../auth/http/authentication-dependencies.js';
+
+import { registerAuthenticationEndpoints } from '../auth/http/authentication-endpoints.js';
+
 export interface AuthRoutesOptions extends FastifyPluginOptions {
+  endpoints?: AuthenticationEndpointDependencies;
+
   appOrigin: string;
 
   issuance: Pick<OtpIssuanceService, 'requestCode'>;
@@ -20,6 +26,15 @@ export interface AuthRoutesOptions extends FastifyPluginOptions {
 
 export async function authRoutes(app: FastifyInstance, options: AuthRoutesOptions): Promise<void> {
   const validateOrigin = requireTrustedOrigin(options.appOrigin);
+
+  app.addHook('onRequest', async (_request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('Pragma', 'no-cache');
+  });
+
+  if (options.endpoints !== undefined) {
+    registerAuthenticationEndpoints(app, options.endpoints, options.appOrigin);
+  }
 
   app.post<{
     Body: unknown;

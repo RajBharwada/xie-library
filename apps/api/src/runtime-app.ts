@@ -14,7 +14,7 @@ import type { DatabaseEnv } from './config/database-env.js';
 import type { DatabaseQueryable } from './lib/database/query.js';
 import type { DatabasePoolLogger } from './lib/database/pool.js';
 
-import { buildApp } from './app.js';
+import { buildApp, type ApplicationDependencies } from './app.js';
 import { createDatabase } from './lib/database/database.js';
 import { PostgresKioskDeviceRepository } from './auth/repositories/postgres-kiosk.repository.js';
 
@@ -28,7 +28,18 @@ export type RuntimeDatabaseFactory = (
   logger: DatabasePoolLogger,
 ) => RuntimeDatabase;
 
+export type RuntimeAuthenticationDependencies = Required<
+  Pick<ApplicationDependencies, 'staffAuthentication' | 'staffAuthRoutes'>
+>;
+
+export type RuntimeAuthenticationFactory = (
+  database: RuntimeDatabase,
+  env: Env,
+) => RuntimeAuthenticationDependencies;
+
 export interface RuntimeAppDependencies {
+  authenticationFactory?: RuntimeAuthenticationFactory;
+
   databaseFactory?: RuntimeDatabaseFactory;
 }
 
@@ -54,9 +65,12 @@ export async function buildRuntimeApp(
   try {
     await database.initialize();
 
+    const authentication = dependencies.authenticationFactory?.(database, env);
+
     app = await buildApp(
       env,
       {
+        ...authentication,
         kioskDevices: new PostgresKioskDeviceRepository(database),
         attendanceProcessor: new AttendanceScanProcessingService(
           database,

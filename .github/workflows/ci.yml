@@ -367,6 +367,37 @@ jobs:
             db/scripts/run-attendance-transaction-integration.sh \
             --confirm-schema-test
 
+      - name: Prepare staff authentication acceptance image
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/node \
+            db/scripts/verify-schema-test-target.js
+
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/docker \
+            --config "$PWD/tmp/schema-test-docker-config" \
+            --host unix:///var/run/docker.sock \
+            image tag \
+            xie-library-schema-test-attendance-api:latest \
+            xie-library-schema-test-staff-auth-api:latest
+
+      - name: Run live staff authentication acceptance
+        shell: bash
+        run: |
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/bash -p \
+            db/scripts/run-staff-authentication-integration.sh \
+            --confirm-schema-test
+
       - name: Remove CI database resources
         if: ${{ always() && env.DATABASE_CI_CLEANUP_ALLOWED == 'true' }}
         shell: bash
