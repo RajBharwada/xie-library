@@ -1,7 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
-import Dashboard from './dashboard/Dashboard';
+import AnalyticsPage from './dashboard/Dashboard';
 import NotFound from './components/NotFound';
+import ManualEntryDashboard from './dashboard/ManualEntryDashboard';
 
 const appRoutes = [
   { path: '/login', title: 'Login' },
@@ -9,6 +10,7 @@ const appRoutes = [
   { path: '/login/totp', title: 'Two-Factor Authentication' },
   { path: '/kiosk', title: 'Library Kiosk' },
   { path: '/dashboard', title: 'Dashboard' },
+  { path: '/analytics', title: 'Analytics' },
   { path: '/people', title: 'People' },
   { path: '/admin', title: 'Administration' },
   { path: '/admin/settings', title: 'Settings' },
@@ -27,33 +29,35 @@ function PlaceholderPage({ title }: { title: string }) {
   );
 }
 
+const layoutRoutes = [
+  '/dashboard',
+  '/analytics',
+  '/people',
+  '/admin',
+  '/admin/settings',
+  '/admin/staff',
+  '/admin/devices',
+  '/admin/audit',
+];
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Redirect the root URL to the dashboard */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
         <Route element={<AppLayout />}>
           {appRoutes
-            .filter((route) =>
-              [
-                '/dashboard',
-                '/people',
-                '/admin',
-                '/admin/settings',
-                '/admin/staff',
-                '/admin/devices',
-                '/admin/audit',
-              ].includes(route.path),
-            )
+            .filter((route) => layoutRoutes.includes(route.path))
             .map((route) => (
               <Route
                 key={route.path}
                 path={route.path}
                 element={
-                  route.path === '/dashboard' ? (
-                    <Dashboard />
+                  route.path === '/analytics' ? (
+                    <AnalyticsPage />
+                  ) : route.path === '/dashboard' ? (
+                    <ManualEntryDashboard />
                   ) : (
                     <PlaceholderPage title={route.title} />
                   )
@@ -63,18 +67,7 @@ export default function App() {
         </Route>
 
         {appRoutes
-          .filter(
-            (route) =>
-              ![
-                '/dashboard',
-                '/people',
-                '/admin',
-                '/admin/settings',
-                '/admin/staff',
-                '/admin/devices',
-                '/admin/audit',
-              ].includes(route.path),
-          )
+          .filter((route) => !layoutRoutes.includes(route.path))
           .map((route) => (
             <Route
               key={route.path}

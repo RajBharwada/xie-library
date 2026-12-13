@@ -1,18 +1,31 @@
+import { lazy, Suspense } from 'react';
+
+import './Dashboard.css';
+
+const DevelopmentDashboard = import.meta.env.DEV
+  ? lazy(() => import('./dev/DevelopmentDashboard'))
+  : null;
+
 export default function Dashboard() {
-  return (
-    <div className="dashboard">
-      <div className="dashboard-header">
-        <div>
-          <h1>Library Dashboard</h1>
-          <p>Attendance overview and library activity</p>
+  if (!import.meta.env.DEV || !DevelopmentDashboard) {
+    return (
+      <main className="dashboard dashboard-unavailable">
+        <div className="dashboard-header">
+          <div>
+            <h1>Analytics Unavailable</h1>
+            <p>
+              Library analytics will be available once the production backend integration is
+              enabled.
+            </p>
+          </div>
         </div>
-      </div>
+      </main>
+    );
+  }
 
-      <section className="dashboard-summary">{/* Summary cards will be added here */}</section>
-
-      <section className="dashboard-filters">{/* Attendance filters will be added here */}</section>
-
-      <section className="dashboard-charts">{/* Analytics charts will be added here */}</section>
-    </div>
+  return (
+    <Suspense fallback={<p>Loading development dashboard...</p>}>
+      <DevelopmentDashboard />
+    </Suspense>
   );
 }
