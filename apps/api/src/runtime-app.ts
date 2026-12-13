@@ -1,3 +1,4 @@
+import { PostgresAttendanceSettingsRepository } from './attendance/repositories/settings.repository.js';
 import {
   AttendanceScanProcessingService,
   type AttendanceTransactionRunner,
@@ -30,7 +31,8 @@ export type RuntimeDatabaseFactory = (
 
 export type RuntimeAuthenticationDependencies = Required<
   Pick<ApplicationDependencies, 'staffAuthentication' | 'staffAuthRoutes'>
->;
+> &
+  Pick<ApplicationDependencies, 'peopleDirectory' | 'reporting'>;
 
 export type RuntimeAuthenticationFactory = (
   database: RuntimeDatabase,
@@ -70,6 +72,8 @@ export async function buildRuntimeApp(
     app = await buildApp(
       env,
       {
+        settings: new PostgresAttendanceSettingsRepository(database),
+
         ...authentication,
         kioskDevices: new PostgresKioskDeviceRepository(database),
         attendanceProcessor: new AttendanceScanProcessingService(

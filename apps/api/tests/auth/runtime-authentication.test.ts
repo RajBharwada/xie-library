@@ -102,3 +102,23 @@ describe('Runtime staff authentication composition', () => {
     expect(result.staffAuthRoutes.endpoints?.secureCookies).toBe(false);
   });
 });
+
+describe('Authenticated core management integration', () => {
+  it('constructs authenticated core management dependencies', () => {
+    const f = fixture();
+
+    const result = f.compose('test', 'http://localhost:8080');
+
+    expect(result.peopleDirectory?.search).toBeTypeOf('function');
+
+    expect(result.reporting?.visits.list).toBeTypeOf('function');
+
+    expect(result.reporting?.analytics.summary).toBeTypeOf('function');
+
+    expect(f.database.query).not.toHaveBeenCalled();
+
+    expect(f.database.transaction).not.toHaveBeenCalled();
+
+    expect(f.mailer.send).not.toHaveBeenCalled();
+  });
+});

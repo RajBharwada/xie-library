@@ -11,3 +11,8 @@ pgdata
 private-data
 uploads
 exports
+
+# Temporary verification evidence
+tmp
+temp
+.cache
