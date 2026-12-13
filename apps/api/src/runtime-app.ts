@@ -1,0 +1,81 @@
+import type { FastifyInstance } from 'fastify';
+
+import type { Env } from './config/env.js';
+import type { DatabaseEnv } from './config/database-env.js';
+import type { DatabaseQueryable } from './lib/database/query.js';
+import type { DatabasePoolLogger } from './lib/database/pool.js';
+
+import { buildApp } from './app.js';
+import { createDatabase } from './lib/database/database.js';
+import { PostgresKioskDeviceRepository } from './auth/repositories/postgres-kiosk.repository.js';
+
+export interface RuntimeDatabase extends DatabaseQueryable {
+  initialize(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export type RuntimeDatabaseFactory = (
+  env: DatabaseEnv,
+  logger: DatabasePoolLogger,
+) => RuntimeDatabase;
+
+export interface RuntimeAppDependencies {
+  databaseFactory?: RuntimeDatabaseFactory;
+}
+
+export async function buildRuntimeApp(
+  env: Env,
+  databaseEnv: DatabaseEnv,
+  logger: DatabasePoolLogger,
+  dependencies: RuntimeAppDependencies = {},
+): Promise<FastifyInstance> {
+  const databaseFactory = dependencies.databaseFactory ?? createDatabase;
+  const database = databaseFactory(databaseEnv, logger);
+
+  let shutdown: Promise<void> | undefined;
+
+  function closeDatabase(): Promise<void> {
+    shutdown ??= Promise.resolve().then(() => database.close());
+
+    return shutdown;
+  }
+
+  let app: FastifyInstance | undefined;
+
+  try {
+    await database.initialize();
+
+    app = await buildApp(
+      env,
+      {
+        kioskDevices: new PostgresKioskDeviceRepository(database),
+      },
+      (instance) => {
+        instance.addHook('onClose', async () => {
+          await closeDatabase();
+        });
+      },
+    );
+
+    return app;
+  } catch (error) {
+    if (app !== undefined) {
+      try {
+        await app.close();
+      } catch {
+        logger.error(
+          { code: 'APPLICATION_SHUTDOWN_FAILED' },
+          'Application cleanup failed during startup',
+        );
+      }
+    }
+
+    try {
+      await closeDatabase();
+    } catch {
+      logger.error({ code: 'DATABASE_SHUTDOWN_FAILED' }, 'Database cleanup failed during startup');
+    }
+
+    throw error;
+  }
+}

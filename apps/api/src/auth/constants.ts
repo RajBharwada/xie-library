@@ -33,7 +33,7 @@ export const AUTH_CONFIG = {
 
   KIOSK: {
     TOKEN_BYTES: 32,
-    TOKEN_HEADER: 'x-kiosk-token',
+    TOKEN_HEADER: 'authorization',
   },
 
   CRYPTO: {

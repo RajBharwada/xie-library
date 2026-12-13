@@ -78,6 +78,9 @@ COPY --from=builder --chown=node:node \
     /app/apps/api/dist \
     ./apps/api/dist
 
+# Verify the bounded integration-test execution dependency
+RUN test -x /usr/bin/timeout && /usr/bin/timeout --version >/dev/null
+
 # Run as an unprivileged user
 USER node
 

@@ -2,7 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 import dotenv from 'dotenv';
 
-import { buildApp } from './app.js';
+import { buildRuntimeApp } from './runtime-app.js';
+import { loadDatabaseEnv } from './config/database-env.js';
 import { loadEnv } from './config/env.js';
 
 async function start(): Promise<void> {
@@ -11,8 +12,17 @@ async function start(): Promise<void> {
   });
 
   const env = loadEnv();
+  const databaseEnv = loadDatabaseEnv();
 
-  const app = await buildApp(env);
+  const app = await buildRuntimeApp(env, databaseEnv, {
+    error(fields, message) {
+      console.error({
+        event: 'database_runtime_error',
+        code: fields.code,
+        message,
+      });
+    },
+  });
 
   let shuttingDown = false;
 
@@ -60,7 +70,14 @@ async function start(): Promise<void> {
       port: env.API_PORT,
     });
   } catch (error) {
-    await app.close();
+    try {
+      await app.close();
+    } catch {
+      app.log.error(
+        { code: 'APPLICATION_SHUTDOWN_FAILED' },
+        'Application cleanup failed after listen failure',
+      );
+    }
 
     throw error;
   }
