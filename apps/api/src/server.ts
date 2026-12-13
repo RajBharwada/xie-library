@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import { buildRuntimeApp } from './runtime-app.js';
 import { loadDatabaseEnv } from './config/database-env.js';
 import { loadEnv } from './config/env.js';
+import { configureStartupAuthentication } from './auth/startup-authentication.js';
 
 async function start(): Promise<void> {
   dotenv.config({
@@ -14,14 +15,24 @@ async function start(): Promise<void> {
   const env = loadEnv();
   const databaseEnv = loadDatabaseEnv();
 
-  const app = await buildRuntimeApp(env, databaseEnv, {
-    error(fields, message) {
-      console.error({
-        event: 'database_runtime_error',
-        code: fields.code,
-        message,
-      });
+  const authentication = configureStartupAuthentication(env);
+
+  const app = await buildRuntimeApp(
+    env,
+    databaseEnv,
+    {
+      error(fields, message) {
+        console.error({
+          event: 'database_runtime_error',
+          code: fields.code,
+          message,
+        });
+      },
     },
+    authentication.dependencies,
+  ).catch((error: unknown) => {
+    authentication.close();
+    throw error;
   });
 
   let shuttingDown = false;
@@ -52,6 +63,7 @@ async function start(): Promise<void> {
 
       process.exitCode = 1;
     } finally {
+      authentication.close();
       clearTimeout(timeout);
     }
   }
@@ -77,6 +89,8 @@ async function start(): Promise<void> {
         { code: 'APPLICATION_SHUTDOWN_FAILED' },
         'Application cleanup failed after listen failure',
       );
+    } finally {
+      authentication.close();
     }
 
     throw error;

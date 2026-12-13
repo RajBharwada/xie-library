@@ -2,6 +2,10 @@ import type { FastifyInstance } from 'fastify';
 
 import type { AuthContext } from '../auth/types/context.js';
 
+import type { StaffAuthenticationService } from '../auth/services/staff-authentication.service.js';
+
+import { readSessionCookie } from '../auth/http/cookies.js';
+
 import type { KioskDeviceRepository } from '../auth/repositories/kiosk.repository.js';
 
 import { authenticateKiosk } from '../auth/services/kiosk-authentication.service.js';
@@ -9,11 +13,13 @@ import { authenticateKiosk } from '../auth/services/kiosk-authentication.service
 declare module 'fastify' {
   interface FastifyContextConfig {
     kioskAuthentication?: boolean;
+    staffAuthentication?: boolean;
   }
 }
 
 export interface AuthenticationDependencies {
   kioskDevices?: KioskDeviceRepository;
+  staffAuthentication?: Pick<StaffAuthenticationService, 'authenticate'>;
 }
 
 export async function registerAuthentication(
@@ -29,6 +35,36 @@ export async function registerAuthentication(
     };
 
     request.auth = context;
+
+    const config = request.routeOptions.config;
+
+    if (config.staffAuthentication === true && config.kioskAuthentication === true) {
+      throw new Error('Conflicting route authentication configuration');
+    }
+
+    if (config.staffAuthentication === true) {
+      if (!dependencies.staffAuthentication) {
+        return;
+      }
+
+      const token = readSessionCookie(request);
+
+      if (token === null) {
+        return;
+      }
+
+      const authenticated = await dependencies.staffAuthentication.authenticate(token);
+
+      if (authenticated !== null) {
+        request.auth = {
+          kind: 'staff',
+          staff: authenticated.staff,
+          sessionIdHash: authenticated.sessionIdHash,
+        };
+      }
+
+      return;
+    }
 
     if (scope === 'route' && request.routeOptions.config.kioskAuthentication !== true) {
       return;

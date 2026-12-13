@@ -73,3 +73,7 @@ test-results/
 # Local Docker overrides
 compose.override.yml
 docker-compose.override.yml
+
+# Python generated artifacts
+__pycache__/
+*.pyc

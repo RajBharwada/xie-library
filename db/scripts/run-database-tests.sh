@@ -73,7 +73,7 @@ dc_schema --profile tools run --rm --no-deps migrations up
 
 test "$(db_schema_bootstrap -Atc "
     SELECT COUNT(*) FROM library_meta.pgmigrations;
-")" = "4"
+")" = "5"
 
 echo "========== MIGRATION IDEMPOTENCY =========="
 
@@ -94,7 +94,7 @@ echo "========== SQL FUNCTIONAL TESTS =========="
 
 SUITES=0
 
-for file in db/tests/00[1-4]_*.test.sql
+for file in db/tests/00[1-5]_*.test.sql
 do
     test -f "$file"
 
@@ -107,7 +107,7 @@ do
     echo "PASS: $file"
 done
 
-test "$SUITES" = "4"
+test "$SUITES" = "5"
 
 assert_empty_application_data
 
@@ -208,7 +208,7 @@ test "$(db_schema_bootstrap -Atc "
     AND (NOT i.indisvalid OR NOT i.indisready);
 ")" = "0"
 
-echo "PASS: All four SQL functional suites"
+echo "PASS: All five SQL functional suites"
 echo "PASS: All four concurrency integration suites"
 echo "PASS: No residual application test records"
 echo "PASS: Database constraints and indexes valid"

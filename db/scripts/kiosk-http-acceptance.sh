@@ -73,7 +73,7 @@ verify_target
 
 test "$(sql 'SELECT count(*) FROM public.kiosk_devices;')" = "0"
 
-test "$(sql 'SELECT count(*) FROM library_meta.pgmigrations;')" = "4"
+test "$(sql 'SELECT count(*) FROM library_meta.pgmigrations;')" = "5"
 
 test "$(sql 'SELECT count(*) FROM public.settings;')" = "4"
 

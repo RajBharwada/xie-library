@@ -89,7 +89,7 @@ test "$(sql 'SELECT count(*) FROM public.people;')" = "0"
 test "$(sql 'SELECT count(*) FROM public.visits;')" = "0"
 
 
-test "$(sql 'SELECT count(*) FROM library_meta.pgmigrations;')" = "4"
+test "$(sql 'SELECT count(*) FROM library_meta.pgmigrations;')" = "5"
 
 test "$(sql 'SELECT count(*) FROM public.settings;')" = "4"
 
