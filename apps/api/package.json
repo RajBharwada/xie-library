@@ -17,7 +17,7 @@
     "@xie-library/shared": "0.1.0",
     "dotenv": "^16.6.1",
     "fastify": "^5.12.8",
-    "fastify-plugin": "^5.1.0",
+    "fastify-plugin": "^6.0.1",
     "nodemailer": "10.6.6",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
