@@ -162,11 +162,34 @@ jobs:
             if [[ -L "$destination" ]]; then
               case "$resolved" in
                 /usr/bin/*) ;;
+                "/usr/lib/cargo/bin/coreutils/$executable") ;;
                 *)
                   echo "Unexpected executable target" >&2
                   exit 1
                   ;;
               esac
+
+              # Verify the resolved executable's complete parent chain.
+              parent="$(dirname "$resolved")"
+
+              while true; do
+                test -d "$parent"
+                test ! -L "$parent"
+                test "$(stat -c '%u' "$parent")" = "0"
+
+                parent_mode="$(stat -c '%a' "$parent")"
+
+                if (( (8#$parent_mode & 0022) != 0 )); then
+                  echo "Unsafe executable parent directory" >&2
+                  exit 1
+                fi
+
+                if [[ "$parent" == "/" ]]; then
+                  break
+                fi
+
+                parent="$(dirname "$parent")"
+              done
 
               temporary="$destination.xie-ci"
 
@@ -187,6 +210,12 @@ jobs:
             stat -c 'Normalized: %F uid=%u gid=%g mode=%a' \
               "$destination"
           done
+
+          # Confirm normalized executables remain operational.
+          test "$(/usr/bin/env -i PATH=/usr/bin:/bin /usr/bin/printf '%s' ready)" = "ready"
+
+          test "$(printf abc | /usr/bin/sha256sum)" = \
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  -"
 
           /usr/bin/env -i \
             PATH=/usr/bin:/bin \
