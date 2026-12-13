@@ -14,6 +14,9 @@ export default tseslint.config(
       '**/pgdata/**',
       '**/backups/**',
       '**/private-data/**',
+      '**/tmp/**',
+      '**/temp/**',
+      '**/.cache/**',
     ],
   },
 

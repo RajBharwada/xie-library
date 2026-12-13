@@ -1,3 +1,9 @@
+import { peopleRoutes } from './routes/people.js';
+
+import { reportingRoutes, type ReportingRoutesOptions } from './routes/reporting.js';
+
+import { settingsRoutes, type SettingsRoutesOptions } from './routes/settings.js';
+import type { PeopleRoutesOptions } from './routes/people.js';
 import Fastify from 'fastify';
 
 import type { FastifyInstance } from 'fastify';
@@ -20,6 +26,12 @@ import { authRoutes, type AuthRoutesOptions } from './routes/auth.js';
 import type { AttendanceHttpProcessor } from './attendance/http-processing.js';
 
 export interface ApplicationDependencies extends AuthenticationDependencies {
+  peopleDirectory?: PeopleRoutesOptions['directory'];
+
+  reporting?: Pick<ReportingRoutesOptions, 'visits' | 'analytics'>;
+
+  settings?: SettingsRoutesOptions['settings'];
+
   attendanceProcessor?: AttendanceHttpProcessor;
   staffAuthRoutes?: Pick<AuthRoutesOptions, 'issuance' | 'endpoints'>;
 }
@@ -77,6 +89,27 @@ export async function buildApp(
     }
 
     configureLifecycle?.(app);
+
+    if (dependencies.peopleDirectory !== undefined) {
+      await app.register(peopleRoutes, {
+        prefix: '/api/people',
+        directory: dependencies.peopleDirectory,
+      });
+    }
+
+    if (dependencies.reporting !== undefined) {
+      await app.register(reportingRoutes, {
+        prefix: '/api',
+        ...dependencies.reporting,
+      });
+    }
+
+    if (dependencies.settings !== undefined) {
+      await app.register(settingsRoutes, {
+        prefix: '/api',
+        settings: dependencies.settings,
+      });
+    }
 
     await app.ready();
 

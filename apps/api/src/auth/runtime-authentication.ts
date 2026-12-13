@@ -1,5 +1,7 @@
 import type { RuntimeAuthenticationFactory } from '../runtime-app.js';
 
+import { createCoreManagement } from '../core-management/runtime-core-management.js';
+
 import type { AuthPolicy } from '../config/auth-policy.js';
 import type { SecurityEnv } from '../config/security-env.js';
 import type { Mailer } from '../lib/mail/mailer.js';
@@ -56,6 +58,7 @@ export function createRuntimeAuthenticationFactory(
     });
 
     return {
+      ...createCoreManagement(database, configuration.security),
       staffAuthentication: sessions,
       staffAuthRoutes: {
         issuance,

@@ -31,7 +31,10 @@
     "clean": "rimraf apps/api/dist apps/web/dist packages/shared/dist coverage",
     "db:migrate:check": "docker compose --profile tools run --rm migrations check",
     "db:migrate": "docker compose --profile tools run --rm migrations up",
-    "db:migrate:build": "docker compose --profile tools build migrations"
+    "db:migrate:build": "docker compose --profile tools build migrations",
+    "test:integration:core": "bash db/scripts/run-core-management-acceptance.sh repository",
+    "test:integration:core:http": "bash db/scripts/run-core-management-acceptance.sh http",
+    "test:integration:core:all": "npm run test:integration:core && npm run test:integration:core:http"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
