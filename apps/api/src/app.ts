@@ -15,9 +15,15 @@ import {
 
 import { kioskRoutes } from './routes/kiosk.js';
 
+import type { AttendanceHttpProcessor } from './attendance/http-processing.js';
+
+export interface ApplicationDependencies extends AuthenticationDependencies {
+  attendanceProcessor?: AttendanceHttpProcessor;
+}
+
 export async function buildApp(
   env: Env,
-  dependencies: AuthenticationDependencies = {},
+  dependencies: ApplicationDependencies = {},
   configureLifecycle?: (app: FastifyInstance) => void,
 ): Promise<FastifyInstance> {
   const app = Fastify({
@@ -49,6 +55,11 @@ export async function buildApp(
 
     await app.register(kioskRoutes, {
       prefix: '/api/kiosk',
+      ...(dependencies.attendanceProcessor === undefined
+        ? {}
+        : {
+            attendanceProcessor: dependencies.attendanceProcessor,
+          }),
     });
 
     configureLifecycle?.(app);

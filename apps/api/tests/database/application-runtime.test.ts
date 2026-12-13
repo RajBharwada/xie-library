@@ -1,3 +1,5 @@
+import { DatabaseError } from '../../src/lib/database/errors.js';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { FastifyInstance } from 'fastify';
@@ -53,10 +55,15 @@ function fixture() {
     throw new Error('Unexpected synthetic query');
   });
 
+  const transaction = vi
+    .fn()
+    .mockRejectedValue(new Error('Unexpected synthetic attendance transaction'));
+
   const database = {
     initialize,
     close,
     query,
+    transaction,
   } satisfies RuntimeDatabase;
 
   const logger = {
@@ -79,6 +86,7 @@ function fixture() {
     initialize,
     close,
     query,
+    transaction,
     databaseFactory,
     logger,
     start,
@@ -273,5 +281,97 @@ describe('Application runtime composition', () => {
     expect(response.json().error.code).toBe('INTERNAL_SERVER_ERROR');
 
     expect(response.body).not.toContain('Synthetic private database information');
+  });
+});
+
+describe('production attendance runtime composition', () => {
+  const scan = {
+    scanId: '20000000-0000-4000-8000-000000000001',
+    barcode: 'XIE12345',
+    scannedAt: '2026-12-13T07:00:00.123456Z',
+  };
+
+  it('invokes the database transaction for an authenticated scan', async () => {
+    const f = fixture();
+
+    f.transaction.mockRejectedValueOnce(new DatabaseError('DATABASE_UNAVAILABLE'));
+
+    const app = await f.start();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/kiosk/scan',
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: scan,
+    });
+
+    expect(response.statusCode).toBe(503);
+
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+      },
+    });
+
+    expect(f.query).toHaveBeenCalledTimes(2);
+
+    expect(f.transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
+  it('does not enter a transaction without authentication', async () => {
+    const f = fixture();
+    const app = await f.start();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/kiosk/scan',
+      payload: scan,
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(f.query).not.toHaveBeenCalled();
+    expect(f.transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not enter a transaction for malformed scan data', async () => {
+    const f = fixture();
+    const app = await f.start();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/kiosk/scan',
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        ...scan,
+        deviceId,
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(f.transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not repeat a transaction with an uncertain commit', async () => {
+    const f = fixture();
+
+    f.transaction.mockRejectedValueOnce(new DatabaseError('DATABASE_COMMIT_UNKNOWN'));
+
+    const app = await f.start();
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/kiosk/scan',
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: scan,
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(f.transaction).toHaveBeenCalledTimes(1);
   });
 });

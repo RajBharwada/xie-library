@@ -316,6 +316,57 @@ jobs:
           /usr/bin/bash -p db/scripts/run-database-tests.sh \
             --confirm-schema-test
 
+      - name: Build attendance acceptance image
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          umask 077
+
+          build_config="$(mktemp -d "$PWD/tmp/attendance-docker-build.XXXXXXXX")"
+
+          test -d "$build_config"
+          test ! -L "$build_config"
+
+          test "$(stat -c '%u:%a' "$build_config")" = "$(id -u):700"
+
+          test -z "$(find "$PWD/tmp/schema-test-docker-config" -mindepth 1 -print -quit)"
+
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/node \
+            db/scripts/verify-schema-test-target.js
+
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/docker \
+            --config "$build_config" \
+            --host unix:///var/run/docker.sock \
+            build \
+            --file deploy/docker/api.Dockerfile \
+            --tag xie-library-schema-test-attendance-api:latest \
+            .
+
+          test -z "$(find "$PWD/tmp/schema-test-docker-config" -mindepth 1 -print -quit)"
+
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/node \
+            db/scripts/verify-schema-test-target.js
+
+      - name: Run live attendance acceptance
+        shell: bash
+        run: |
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/bash -p \
+            db/scripts/run-attendance-transaction-integration.sh \
+            --confirm-schema-test
+
       - name: Remove CI database resources
         if: ${{ always() && env.DATABASE_CI_CLEANUP_ALLOWED == 'true' }}
         shell: bash

@@ -1,3 +1,12 @@
+import {
+  AttendanceScanProcessingService,
+  type AttendanceTransactionRunner,
+} from './attendance/scan-processing.service.js';
+
+import { IdentifierAttendancePolicy } from './attendance/identifier-policy.js';
+
+import { UnapprovedAttendancePolicy } from './attendance/policy.js';
+
 import type { FastifyInstance } from 'fastify';
 
 import type { Env } from './config/env.js';
@@ -9,7 +18,7 @@ import { buildApp } from './app.js';
 import { createDatabase } from './lib/database/database.js';
 import { PostgresKioskDeviceRepository } from './auth/repositories/postgres-kiosk.repository.js';
 
-export interface RuntimeDatabase extends DatabaseQueryable {
+export interface RuntimeDatabase extends DatabaseQueryable, AttendanceTransactionRunner {
   initialize(): Promise<void>;
   close(): Promise<void>;
 }
@@ -49,6 +58,10 @@ export async function buildRuntimeApp(
       env,
       {
         kioskDevices: new PostgresKioskDeviceRepository(database),
+        attendanceProcessor: new AttendanceScanProcessingService(
+          database,
+          new IdentifierAttendancePolicy(new UnapprovedAttendancePolicy()),
+        ),
       },
       (instance) => {
         instance.addHook('onClose', async () => {
