@@ -9,6 +9,13 @@ on:
   pull_request:
     branches:
       - main
+      - 'feature/**'
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+      - ready_for_review
 
   workflow_dispatch:
 
@@ -95,7 +102,7 @@ jobs:
   database:
     name: PostgreSQL Functional and Concurrency Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -397,6 +404,51 @@ jobs:
             /usr/bin/bash -p \
             db/scripts/run-staff-authentication-integration.sh \
             --confirm-schema-test
+
+      - name: Build provenance-labelled core runtime image
+        shell: bash
+        run: |
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/bash -p \
+            db/scripts/build-core-runtime-image.sh
+
+      - name: Run core management repository acceptance
+        shell: bash
+        run: |
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/bash -p \
+            db/scripts/run-core-management-acceptance.sh repository
+
+      - name: Run authenticated core HTTP acceptance
+        shell: bash
+        run: |
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/bash -p \
+            db/scripts/run-core-management-acceptance.sh http
+
+      - name: Collect restricted core acceptance evidence
+        shell: bash
+        run: |
+          /usr/bin/env -i \
+            PATH=/usr/bin:/bin \
+            LANG=C LC_ALL=C TZ=UTC \
+            /usr/bin/node \
+            db/scripts/collect-core-ci-evidence.js \
+            "$(/usr/bin/git rev-parse HEAD)"
+
+      - name: Upload restricted core acceptance evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tmp/core-ci-public-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Remove CI database resources
         if: ${{ always() && env.DATABASE_CI_CLEANUP_ALLOWED == 'true' }}

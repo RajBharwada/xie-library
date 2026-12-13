@@ -170,6 +170,33 @@ image_digest="$(docker_safe image inspect \
   "$image" \
   --format '{{index .Config.Labels "org.xie.library.core.source-sha256"}}')"
 
+source_manifest_version="$(
+  /usr/bin/node - "$evidence/runtime-source-manifest.json" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const manifest = JSON.parse(
+  fs.readFileSync(process.argv[2], 'utf8'),
+);
+
+assert.equal(manifest.version, 1);
+
+process.stdout.write(String(manifest.version));
+JS
+)"
+
+image_manifest_version="$(docker_safe image inspect \
+  "$image" \
+  --format '{{index .Config.Labels "org.xie.library.core.manifest-version"}}')"
+
+if [[ "$image_manifest_version" != "$source_manifest_version" ]]; then
+  printf 'CORE_RUNTIME_IMAGE_PROVENANCE_REJECTED\n' >&2
+  printf 'CORE_RUNTIME_MANIFEST_VERSION_REJECTED\n' >&2
+  printf 'EXPECTED_MANIFEST_VERSION=%s\n' "$source_manifest_version" >&2
+  printf 'Rebuild the core acceptance image using the protected builder.\n' >&2
+  exit 1
+fi
+
 if [[ "$image_digest" != "$source_digest" ]]; then
   printf 'CORE_RUNTIME_IMAGE_PROVENANCE_REJECTED\n' >&2
   printf 'EXPECTED_SOURCE_DIGEST=%s\n' "$source_digest" >&2
@@ -179,6 +206,11 @@ fi
 
 printf '%s\n' "$source_digest" \
   > "$evidence/runtime-source-digest.txt"
+
+printf '%s\n' "$source_manifest_version" \
+  > "$evidence/runtime-manifest-version.txt"
+
+printf 'CORE_RUNTIME_MANIFEST_VERSION_VERIFIED\n'
 
 printf 'CORE_RUNTIME_IMAGE_PROVENANCE_VERIFIED\n'
 
@@ -227,6 +259,7 @@ sources=(
   "$evidence/image-id.txt"
   "$evidence/runtime-source-manifest.json"
   "$evidence/runtime-source-digest.txt"
+  "$evidence/runtime-manifest-version.txt"
   "db/scripts/core-runtime-source-manifest.js"
   "$evidence/database-container-id.txt"
 )
@@ -455,6 +488,7 @@ set -e
   printf 'SEQUENCE_ADVANCEMENT_EXCLUDED=true\n'
   printf 'RUNTIME_IMAGE=%s\n' "$image"
   printf 'RUNTIME_SOURCE_DIGEST=%s\n' "$source_digest"
+  printf 'RUNTIME_MANIFEST_VERSION=%s\n' "$source_manifest_version"
   printf 'BASE_COMMIT=%s\n' "$(git rev-parse HEAD)"
   printf 'RECORDED_AT_UTC=%s\n' "$(date -u +%FT%TZ)"
 } > "$evidence/acceptance-record.txt"
